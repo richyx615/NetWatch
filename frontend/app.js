@@ -179,7 +179,7 @@ async function abrirDetalle(ip) {
       ${hist.slice().reverse().map((h) => `<span class="${h.estado}" title="${fechaBonita(h.fecha)} · ${h.estado}"></span>`).join("")}
     </div>
     <label class="campo">Nombre (alias)
-      <input id="m-nombre" value="${esc(d.nombre || "")}" placeholder="Ej. Laptop de Joshua">
+      <input id="m-nombre" value="${esc(d.nombre || "")}" placeholder="Ej. Laptop de Juan">
     </label>
     <label class="check"><input type="checkbox" id="m-conocido" ${d.conocido ? "checked" : ""}> Es un dispositivo conocido</label>
     <div class="modal-botones">
