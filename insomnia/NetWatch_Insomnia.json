@@ -5,13 +5,20 @@
   "__export_source": "insomnia.desktop.app:v2023.5.8",
   "resources": [
     { "_id": "wrk_netwatch", "_type": "workspace", "parentId": null, "name": "NetWatch API", "description": "Pruebas de la API de NetWatch", "scope": "collection" },
-    { "_id": "env_netwatch", "_type": "environment", "parentId": "wrk_netwatch", "name": "Base Environment", "data": { "base_url": "http://127.0.0.1:5000", "ip": "192.168.1.1" } },
+    { "_id": "env_netwatch", "_type": "environment", "parentId": "wrk_netwatch", "name": "Base Environment", "data": { "base_url": "http://127.0.0.1:5000", "ip": "192.168.1.1", "usuario_id": "2" } },
 
     { "_id": "fld_auth", "_type": "request_group", "parentId": "wrk_netwatch", "name": "0. Login (primero esto)", "metaSortKey": 0 },
     { "_id": "req_register", "_type": "request", "parentId": "fld_auth", "name": "Registrar usuario", "method": "POST", "url": "{{ _.base_url }}/auth/register", "body": { "mimeType": "application/json", "text": "{\n  \"nombre\": \"Usuario de prueba\",\n  \"correo\": \"prueba@netwatch.com\",\n  \"password\": \"prueba1234\"\n}" }, "headers": [{ "name": "Content-Type", "value": "application/json" }], "metaSortKey": 1 },
     { "_id": "req_login", "_type": "request", "parentId": "fld_auth", "name": "Iniciar sesión", "method": "POST", "url": "{{ _.base_url }}/auth/login", "body": { "mimeType": "application/json", "text": "{\n  \"correo\": \"prueba@netwatch.com\",\n  \"password\": \"prueba1234\"\n}" }, "headers": [{ "name": "Content-Type", "value": "application/json" }], "metaSortKey": 2 },
     { "_id": "req_me", "_type": "request", "parentId": "fld_auth", "name": "¿Quién soy?", "method": "GET", "url": "{{ _.base_url }}/auth/me", "body": {}, "headers": [], "metaSortKey": 3 },
     { "_id": "req_logout", "_type": "request", "parentId": "fld_auth", "name": "Cerrar sesión", "method": "POST", "url": "{{ _.base_url }}/auth/logout", "body": {}, "headers": [], "metaSortKey": 4 },
+
+    { "_id": "fld_admin", "_type": "request_group", "parentId": "wrk_netwatch", "name": "Administrador (inicia sesión como admin)", "metaSortKey": 5 },
+    { "_id": "req_adm_pend", "_type": "request", "parentId": "fld_admin", "name": "Solicitudes pendientes", "method": "GET", "url": "{{ _.base_url }}/admin/usuarios", "parameters": [{ "name": "estado", "value": "pendiente" }], "body": {}, "headers": [], "metaSortKey": 1 },
+    { "_id": "req_adm_todos", "_type": "request", "parentId": "fld_admin", "name": "Todos los usuarios", "method": "GET", "url": "{{ _.base_url }}/admin/usuarios", "body": {}, "headers": [], "metaSortKey": 2 },
+    { "_id": "req_adm_ok", "_type": "request", "parentId": "fld_admin", "name": "Aprobar usuario", "method": "PUT", "url": "{{ _.base_url }}/admin/usuarios/{{ _.usuario_id }}/aprobar", "body": {}, "headers": [], "metaSortKey": 3 },
+    { "_id": "req_adm_no", "_type": "request", "parentId": "fld_admin", "name": "Rechazar usuario", "method": "PUT", "url": "{{ _.base_url }}/admin/usuarios/{{ _.usuario_id }}/rechazar", "body": {}, "headers": [], "metaSortKey": 4 },
+    { "_id": "req_adm_del", "_type": "request", "parentId": "fld_admin", "name": "Eliminar usuario", "method": "DELETE", "url": "{{ _.base_url }}/admin/usuarios/{{ _.usuario_id }}", "body": {}, "headers": [], "metaSortKey": 5 },
 
     { "_id": "fld_general", "_type": "request_group", "parentId": "wrk_netwatch", "name": "General", "metaSortKey": 1 },
     { "_id": "req_info", "_type": "request", "parentId": "fld_general", "name": "Info de la API", "method": "GET", "url": "{{ _.base_url }}/api", "body": {}, "headers": [], "metaSortKey": 1 },

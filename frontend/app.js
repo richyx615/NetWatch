@@ -326,10 +326,52 @@ document.querySelectorAll(".tab").forEach((tab) => {
   };
 });
 
+// ------------------------------------------------ solicitudes (solo admin)
+let esAdmin = false;
+
+function botonesUsuario(u) {
+  if (u.rol === "admin") return "";
+  const b = [];
+  if (u.estado !== "aprobado") b.push(`<button class="btn btn-chico btn-aprobar" data-accion="aprobar" data-id="${u.id}">✔ Aprobar</button>`);
+  if (u.estado !== "rechazado") b.push(`<button class="btn btn-chico btn-rechazar" data-accion="rechazar" data-id="${u.id}">✖ ${u.estado === "aprobado" ? "Quitar acceso" : "Rechazar"}</button>`);
+  return `<div class="acciones-fila">${b.join("")}</div>`;
+}
+
+async function cargarSolicitudes() {
+  if (!esAdmin) return;
+  const usuarios = await api("/admin/usuarios");
+  const pendientes = usuarios.filter((u) => u.estado === "pendiente");
+  $("n-solicitudes").textContent = pendientes.length || "";
+
+  $("tabla-pendientes").innerHTML = pendientes.map((u) => `
+    <tr><td>${esc(u.nombre)}</td><td>${esc(u.correo)}</td><td>${fechaBonita(u.creado)}</td><td>${botonesUsuario(u)}</td></tr>`).join("")
+    || '<tr><td colspan="4" class="t-detalle">No hay solicitudes pendientes 🎉</td></tr>';
+
+  $("tabla-usuarios").innerHTML = usuarios.map((u) => `
+    <tr><td>${esc(u.nombre)}</td><td>${esc(u.correo)}</td>
+    <td>${u.rol === "admin" ? '<span class="estado admin">Admin</span>' : "Usuario"}</td>
+    <td><span class="estado ${u.estado}">${u.estado}</span></td><td>${botonesUsuario(u)}</td></tr>`).join("");
+}
+
+// Clic en Aprobar / Rechazar (en cualquiera de las dos tablas)
+$("vista-solicitudes").onclick = async (e) => {
+  const boton = e.target.closest("[data-accion]");
+  if (!boton) return;
+  boton.disabled = true;
+  try {
+    const r = await api(`/admin/usuarios/${boton.dataset.id}/${boton.dataset.accion}`, { method: "PUT" });
+    toast(r.mensaje);
+    await cargarSolicitudes();
+  } catch (err) {
+    toast("❌ " + err.message);
+    boton.disabled = false;
+  }
+};
+
 // ------------------------------------------------ arranque
 async function refrescar() {
   try {
-    await Promise.all([cargarStats(), cargarDispositivos(), cargarCalidad(), cargarAlertas()]);
+    await Promise.all([cargarStats(), cargarDispositivos(), cargarCalidad(), cargarAlertas(), cargarSolicitudes()]);
     $("aviso-api").hidden = true;
   } catch (e) {
     console.error(e);
@@ -341,6 +383,10 @@ async function refrescar() {
 api("/auth/me").then((u) => {
   $("nombre-usuario").textContent = u.nombre;
   $("avatar").textContent = u.nombre.trim().charAt(0).toUpperCase();
+  // Solo el admin ve la pestaña de solicitudes (y la API también lo revisa)
+  esAdmin = u.rol === "admin";
+  $("tab-solicitudes").hidden = !esAdmin;
+  cargarSolicitudes().catch(() => {});
 }).catch(() => {});
 
 $("btn-salir").onclick = async () => {

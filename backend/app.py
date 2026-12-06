@@ -42,6 +42,16 @@ def verificar_sesion():
         return None
     if "usuario_id" not in session:
         return jsonify({"mensaje": "Debes iniciar sesión"}), 401
+
+    #Revisamos en la base que la cuenta siga aprobada (el admin pudo quitarle el acceso)
+    usuario = database.consultar_uno("SELECT rol, estado FROM usuarios WHERE id = %s", (session["usuario_id"],))
+    if not usuario or usuario["estado"] != "aprobado":
+        session.clear()
+        return jsonify({"mensaje": "Tu cuenta ya no tiene acceso"}), 401
+
+    #Las rutas /admin/... son solo para el administrador
+    if request.path.startswith("/admin/") and usuario["rol"] != "admin":
+        return jsonify({"mensaje": "Solo el administrador puede hacer esto"}), 403
     return None
 
 
@@ -75,7 +85,30 @@ def buscar_dispositivo(ip):
 # ============================================================ LOGIN / REGISTRO
 def datos_usuario(usuario):
     """Lo que regresamos del usuario (nunca el hash de la contraseña)."""
-    return {"id": usuario["id"], "nombre": usuario["nombre"], "correo": usuario["correo"]}
+    return {
+        "id": usuario["id"],
+        "nombre": usuario["nombre"],
+        "correo": usuario["correo"],
+        "rol": usuario["rol"],
+        "estado": usuario["estado"],
+    }
+
+
+def hay_admin():
+    return database.consultar_uno("SELECT id FROM usuarios WHERE rol = 'admin' LIMIT 1") is not None
+
+
+def asegurar_admin():
+    """Si ya hay usuarios pero ningún admin (base de una versión anterior),
+    el usuario más antiguo se vuelve administrador."""
+    if not hay_admin():
+        primero = database.consultar_uno("SELECT id, correo FROM usuarios ORDER BY id LIMIT 1")
+        if primero:
+            database.ejecutar(
+                "UPDATE usuarios SET rol = 'admin', estado = 'aprobado', revisado = %s WHERE id = %s",
+                (database.ahora(), primero["id"]),
+            )
+            print(f"👑 {primero['correo']} ahora es el administrador")
 
 
 @app.route("/auth/register", methods=["POST"])
@@ -96,19 +129,29 @@ def registrarUsuario():
     if database.consultar_uno("SELECT id FROM usuarios WHERE correo = %s", (correo,)):
         return jsonify({"mensaje": "Ya existe una cuenta con ese correo"}), 409
 
+    #El PRIMER usuario del sistema es el administrador y entra directo.
+    #Todos los demás quedan "pendientes" hasta que el admin los apruebe.
+    es_primero = not hay_admin()
+    rol = "admin" if es_primero else "usuario"
+    estado = "aprobado" if es_primero else "pendiente"
+
     #Guardamos el hash de la contraseña, no la contraseña
     nuevo_id = database.ejecutar(
-        "INSERT INTO usuarios (nombre, correo, password_hash, creado, ultimo_login) VALUES (%s, %s, %s, %s, %s)",
-        (nombre, correo, generate_password_hash(password), database.ahora(), database.ahora()),
+        """INSERT INTO usuarios (nombre, correo, password_hash, rol, estado, creado, revisado)
+           VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+        (nombre, correo, generate_password_hash(password), rol, estado, database.ahora(),
+         database.ahora() if es_primero else None),
     )
+    usuario = {"id": nuevo_id, "nombre": nombre, "correo": correo, "rol": rol, "estado": estado}
 
-    #Al registrarse queda con la sesión iniciada
-    session.clear()
-    session["usuario_id"] = nuevo_id
-    session["nombre"] = nombre
+    if es_primero:
+        session.clear()
+        session["usuario_id"] = nuevo_id
+        return jsonify({"mensaje": "Cuenta de administrador creada", "usuario": usuario}), 201
+
     return jsonify({
-        "mensaje": "Cuenta creada correctamente",
-        "usuario": {"id": nuevo_id, "nombre": nombre, "correo": correo},
+        "mensaje": "Solicitud enviada. Un administrador debe aprobar tu cuenta para que puedas entrar.",
+        "usuario": usuario,
     }), 201
 
 
@@ -125,6 +168,12 @@ def iniciarSesion():
     #Mismo mensaje si no existe el correo o si la contraseña está mal (más seguro)
     if not usuario or not check_password_hash(usuario["password_hash"], password):
         return jsonify({"mensaje": "Correo o contraseña incorrectos"}), 401
+
+    #La contraseña es correcta, pero ¿el admin ya aprobó la cuenta?
+    if usuario["estado"] == "pendiente":
+        return jsonify({"mensaje": "Tu cuenta está pendiente de aprobación por el administrador"}), 403
+    if usuario["estado"] == "rechazado":
+        return jsonify({"mensaje": "Tu solicitud de acceso fue rechazada por el administrador"}), 403
 
     database.ejecutar("UPDATE usuarios SET ultimo_login = %s WHERE id = %s", (database.ahora(), usuario["id"]))
     session.clear()
@@ -145,10 +194,63 @@ def usuarioActual():
     if "usuario_id" not in session:
         return jsonify({"mensaje": "No has iniciado sesión"}), 401
     usuario = database.consultar_uno("SELECT * FROM usuarios WHERE id = %s", (session["usuario_id"],))
-    if not usuario:  # el usuario se borró de la base
+    if not usuario or usuario["estado"] != "aprobado":  # se borró o le quitaron el acceso
         session.clear()
         return jsonify({"mensaje": "No has iniciado sesión"}), 401
     return jsonify(datos_usuario(usuario))
+
+
+# ======================================================= ADMINISTRADOR
+#(verificar_sesion ya revisó que quien llama aquí sea admin)
+@app.route("/admin/usuarios", methods=["GET"])
+def listarUsuarios():
+    """Todos los usuarios, o filtrados: /admin/usuarios?estado=pendiente"""
+    estado = request.args.get("estado")
+    sql = "SELECT id, nombre, correo, rol, estado, creado, revisado, ultimo_login FROM usuarios"
+    if estado:
+        usuarios = database.consultar(sql + " WHERE estado = %s ORDER BY creado", (estado,))
+    else:
+        usuarios = database.consultar(sql + " ORDER BY FIELD(estado, 'pendiente', 'aprobado', 'rechazado'), creado")
+    return jsonify(usuarios)
+
+
+def cambiar_estado(id, nuevo_estado):
+    usuario = database.consultar_uno("SELECT * FROM usuarios WHERE id = %s", (id,))
+    if not usuario:
+        return jsonify({"mensaje": "Usuario no encontrado"}), 404
+    if usuario["rol"] == "admin":
+        return jsonify({"mensaje": "No se puede cambiar el acceso de un administrador"}), 400
+
+    database.ejecutar(
+        "UPDATE usuarios SET estado = %s, revisado = %s WHERE id = %s",
+        (nuevo_estado, database.ahora(), id),
+    )
+    usuario["estado"] = nuevo_estado
+    texto = "aprobada" if nuevo_estado == "aprobado" else "rechazada"
+    return jsonify({"mensaje": f"Cuenta de {usuario['nombre']} {texto}", "usuario": datos_usuario(usuario)}), 200
+
+
+# PUT: aceptar una solicitud (o devolverle el acceso a alguien rechazado)
+@app.route("/admin/usuarios/<int:id>/aprobar", methods=["PUT"])
+def aprobarUsuario(id):
+    return cambiar_estado(id, "aprobado")
+
+
+# PUT: denegar una solicitud (o quitarle el acceso a alguien aprobado)
+@app.route("/admin/usuarios/<int:id>/rechazar", methods=["PUT"])
+def rechazarUsuario(id):
+    return cambiar_estado(id, "rechazado")
+
+
+@app.route("/admin/usuarios/<int:id>", methods=["DELETE"])
+def eliminarUsuario(id):
+    usuario = database.consultar_uno("SELECT * FROM usuarios WHERE id = %s", (id,))
+    if not usuario:
+        return jsonify({"mensaje": "Usuario no encontrado"}), 404
+    if usuario["rol"] == "admin":
+        return jsonify({"mensaje": "No se puede eliminar a un administrador"}), 400
+    database.ejecutar("DELETE FROM usuarios WHERE id = %s", (id,))
+    return jsonify({"mensaje": f"Usuario {usuario['nombre']} eliminado"}), 200
 
 
 # =============================================================== GENERAL
@@ -346,6 +448,7 @@ def obtenerAlertas():
 if __name__ == "__main__":
     try:
         database.crear_tablas()
+        asegurar_admin()
     except pymysql.err.OperationalError:
         print("❌ No se pudo conectar a MySQL. Abre XAMPP y dale Start a MySQL.")
         sys.exit(1)

@@ -86,8 +86,19 @@ $("form-registro").onsubmit = (e) => {
   conBoton(e.target, async () => {
     const { ok, datos } = await enviar("/auth/register", { nombre, correo, password });
     if (!ok) return mostrarMensaje(datos.mensaje || "No se pudo crear la cuenta");
-    mostrarMensaje("Cuenta creada. Entrando…", "exito");
-    setTimeout(() => (location.href = "/"), 600);
+
+    // El primer usuario es el administrador y entra directo
+    if (datos.usuario && datos.usuario.estado === "aprobado") {
+      mostrarMensaje("Cuenta de administrador creada. Entrando…", "exito");
+      setTimeout(() => (location.href = "/"), 600);
+      return;
+    }
+
+    // Los demás quedan pendientes: los regresamos al login con un aviso
+    e.target.reset();
+    mostrarFormulario("login");
+    $("login-correo").value = correo;
+    mostrarMensaje("✅ Solicitud enviada. Podrás entrar cuando el administrador apruebe tu cuenta.", "exito");
   });
 };
 

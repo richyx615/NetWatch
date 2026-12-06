@@ -66,6 +66,8 @@
       <button class="tab activa" data-vista="dispositivos">Dispositivos</button>
       <button class="tab" data-vista="calidad">Calidad de internet</button>
       <button class="tab" data-vista="alertas">Alertas <span class="badge-n" id="n-alertas"></span></button>
+      <!-- Solo se muestra si el usuario es administrador -->
+      <button class="tab" data-vista="solicitudes" id="tab-solicitudes" hidden>👑 Solicitudes <span class="badge-n" id="n-solicitudes"></span></button>
     </nav>
 
     <!-- ===================== VISTA: DISPOSITIVOS ===================== -->
@@ -135,6 +137,25 @@
         <h2>Historial de alertas</h2>
         <p class="t-detalle">Estas mismas alertas se envían por Telegram cuando el bot está configurado.</p>
         <ul class="lista-alertas" id="lista-alertas"></ul>
+      </div>
+    </section>
+
+    <!-- ===================== VISTA: SOLICITUDES (solo admin) ===================== -->
+    <section class="vista" id="vista-solicitudes" hidden>
+      <div class="panel">
+        <h2>Solicitudes de registro pendientes</h2>
+        <p class="t-detalle">Las personas que se registran no pueden entrar hasta que las apruebes.</p>
+        <table class="tabla">
+          <thead><tr><th>Nombre</th><th>Correo</th><th>Fecha</th><th></th></tr></thead>
+          <tbody id="tabla-pendientes"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>Todos los usuarios</h2>
+        <table class="tabla">
+          <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="tabla-usuarios"></tbody>
+        </table>
       </div>
     </section>
   </main>

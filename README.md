@@ -80,6 +80,22 @@ Todas las rutas (menos las de `/auth`) piden haber **iniciado sesión**. Si no, 
 | GET | `/auth/me` | – | Dice quién tiene la sesión |
 | POST | `/auth/logout` | – | Cierra la sesión |
 
+### 👑 Administrador y solicitudes de registro
+
+- El **primer usuario** que se registra se vuelve **administrador** y entra directo.
+  (Si la base ya tenía usuarios de antes, el más antiguo se vuelve admin al arrancar `app.py`.)
+- Todos los demás, al registrarse, quedan **pendientes**: no pueden iniciar sesión (responde `403`) hasta que el admin los apruebe.
+- El admin ve la pestaña **👑 Solicitudes** en la página, con dos tablas: solicitudes pendientes y todos los usuarios. Ahí puede **Aprobar**, **Rechazar** o **Quitar acceso**.
+- Si el admin le quita el acceso a alguien que ya estaba dentro, su sesión se cierra en la siguiente petición.
+- Las rutas `/admin/...` las revisa la API: si no eres admin responde `403`, aunque llames desde Insomnia.
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/admin/usuarios` | Todos los usuarios (`?estado=pendiente` para solo las solicitudes) |
+| PUT | `/admin/usuarios/{id}/aprobar` | Aceptar la solicitud (o devolver el acceso) |
+| PUT | `/admin/usuarios/{id}/rechazar` | Denegar la solicitud (o quitar el acceso) |
+| DELETE | `/admin/usuarios/{id}` | Borrar la cuenta |
+
 - Las contraseñas se guardan como **hash** (con `werkzeug.security`), nunca en texto plano.
 - La sesión se guarda en una **cookie** firmada con `SECRET_KEY` (pongan una propia en el `.env`).
 - **En Insomnia:** primero corran *Registrar usuario* o *Iniciar sesión* (carpeta "0. Login"). Insomnia guarda la cookie solo y ya funcionan las demás peticiones.
@@ -116,7 +132,7 @@ Se llama **`netwatch`** y se crea sola al correr `app.py` (o `datos_demo.py`). T
 - **mediciones** – latencia, jitter, pérdida y DNS por destino
 - **cortes** – inicio, fin y duración de cada caída del internet
 - **alertas** – todo lo que se avisó
-- **usuarios** – cuentas del login (nombre, correo, hash de la contraseña)
+- **usuarios** – cuentas del login (nombre, correo, hash de la contraseña, rol admin/usuario y estado pendiente/aprobado/rechazado)
 
 Para verla: **phpMyAdmin** (http://localhost/phpmyadmin, hay que prender también Apache en XAMPP) o **MySQL Workbench** (conexión `localhost:3306`, usuario `root`).
 También pueden abrir `schema.sql` en Workbench y ejecutarlo a mano para mostrar cómo se crean las tablas.

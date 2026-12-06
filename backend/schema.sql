@@ -61,9 +61,17 @@ CREATE TABLE IF NOT EXISTS usuarios (
     nombre        VARCHAR(100) NOT NULL,
     correo        VARCHAR(150) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
+    rol           VARCHAR(10)  NOT NULL DEFAULT 'usuario',    -- admin o usuario
+    estado        VARCHAR(10)  NOT NULL DEFAULT 'pendiente',  -- pendiente, aprobado o rechazado
     creado        DATETIME     NOT NULL,
+    revisado      DATETIME,                                   -- cuándo lo aprobó o rechazó el admin
     ultimo_login  DATETIME
 );
+
+-- Si la tabla ya existía (versión anterior sin administrador), le agregamos las columnas nuevas
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS rol      VARCHAR(10) NOT NULL DEFAULT 'usuario'   AFTER password_hash;
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS estado   VARCHAR(10) NOT NULL DEFAULT 'pendiente' AFTER rol;
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS revisado DATETIME AFTER creado;
 
 -- Alertas enviadas (también se mandan por Telegram si está configurado)
 CREATE TABLE IF NOT EXISTS alertas (
