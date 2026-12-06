@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NetWatch · Iniciar sesión</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="pagina-auth">
+
+  <main class="auth-caja">
+    <div class="auth-marca">
+      <span class="logo">📡</span>
+      <h1>NetWatch</h1>
+      <p class="sub">Monitor de red local</p>
+    </div>
+
+    <!-- Pestañas: Iniciar sesión / Crear cuenta -->
+    <div class="auth-tabs" role="tablist">
+      <button class="auth-tab activa" data-form="login" role="tab">Iniciar sesión</button>
+      <button class="auth-tab" data-form="registro" role="tab">Crear cuenta</button>
+    </div>
+
+    <p class="auth-mensaje" id="mensaje" hidden></p>
+
+    <!-- ============ FORMULARIO: LOGIN ============ -->
+    <form id="form-login" class="auth-form" novalidate>
+      <label class="campo">Correo
+        <input type="email" id="login-correo" autocomplete="email" placeholder="tucorreo@ejemplo.com" required>
+      </label>
+      <label class="campo">Contraseña
+        <input type="password" id="login-password" autocomplete="current-password" placeholder="••••••••" required>
+      </label>
+      <button class="btn btn-primario btn-bloque" type="submit">Entrar</button>
+      <p class="auth-cambio">¿No tienes cuenta? <a href="#" data-ir="registro">Regístrate</a></p>
+    </form>
+
+    <!-- ============ FORMULARIO: REGISTRO ============ -->
+    <form id="form-registro" class="auth-form" novalidate hidden>
+      <label class="campo">Nombre
+        <input type="text" id="reg-nombre" autocomplete="name" placeholder="Ej. Joshua Rodríguez" required>
+      </label>
+      <label class="campo">Correo
+        <input type="email" id="reg-correo" autocomplete="email" placeholder="tucorreo@ejemplo.com" required>
+      </label>
+      <label class="campo">Contraseña
+        <input type="password" id="reg-password" autocomplete="new-password" placeholder="Mínimo 8 caracteres" minlength="8" required>
+      </label>
+      <label class="campo">Confirmar contraseña
+        <input type="password" id="reg-password2" autocomplete="new-password" placeholder="Repite la contraseña" required>
+      </label>
+      <button class="btn btn-primario btn-bloque" type="submit">Crear cuenta</button>
+      <p class="auth-cambio">¿Ya tienes cuenta? <a href="#" data-ir="login">Inicia sesión</a></p>
+    </form>
+  </main>
+
+  <script src="auth.js"></script>
+</body>
+</html>

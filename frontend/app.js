@@ -1,0 +1,356 @@
+// =========================================================
+//  NetWatch - lógica de la página
+//  Pide los datos a la API (FastAPI) con fetch y los dibuja.
+// =========================================================
+
+// Si la página la sirve Flask, la API está en el mismo lugar.
+// Si abren el index.html con doble clic, usa el servidor local.
+const API = location.protocol === "file:" ? "http://127.0.0.1:5000" : "";
+
+let dispositivos = [];
+
+// ------------------------------------------------ utilidades
+const $ = (id) => document.getElementById(id);
+
+function esc(texto) {
+  return String(texto ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+async function api(ruta, opciones = {}) {
+  const r = await fetch(API + ruta, {
+    headers: { "Content-Type": "application/json" },
+    ...opciones,
+  });
+  // Sin sesión (o se venció): regresamos al login
+  if (r.status === 401) {
+    location.href = "/login.html";
+    throw new Error("Debes iniciar sesión");
+  }
+  if (!r.ok) {
+    const err = await r.json().catch(() => ({}));
+    throw new Error(err.mensaje || `Error ${r.status}`);
+  }
+  return r.json();
+}
+
+function fechaBonita(iso, conDia = true) {
+  if (!iso) return "–";
+  const d = new Date(iso);
+  const hora = d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+  return conDia ? `${d.toLocaleDateString("es-MX", { day: "numeric", month: "short" })} ${hora}` : hora;
+}
+
+function hace(iso) {
+  const seg = (Date.now() - new Date(iso)) / 1000;
+  if (seg < 60) return "hace un momento";
+  if (seg < 3600) return `hace ${Math.floor(seg / 60)} min`;
+  if (seg < 86400) return `hace ${Math.floor(seg / 3600)} h`;
+  return `hace ${Math.floor(seg / 86400)} días`;
+}
+
+function duracion(seg) {
+  if (seg == null) return "en curso";
+  const h = Math.floor(seg / 3600), m = Math.floor((seg % 3600) / 60), s = seg % 60;
+  return h ? `${h} h ${m} min` : m ? `${m} min ${s} s` : `${s} s`;
+}
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (t.hidden = true), 3500);
+}
+
+// Adivina un ícono según el fabricante, nombre o puertos
+function icono(d) {
+  const txt = `${d.fabricante} ${d.hostname} ${d.nombre}`.toLowerCase();
+  const p = d.puertos;
+  if (d.ip.endsWith(".1") || /router|tp-link|cisco|huawei/.test(txt)) return "📡";
+  if (/raspberry/.test(txt)) return "🍓";
+  if (/chromecast|tv|roku/.test(txt) || p.includes(8008)) return "📺";
+  if (/espressif|hue|foco/.test(txt)) return "💡";
+  if (/celular|iphone|android/.test(txt) || p.includes(62078)) return "📱";
+  if (p.includes(9100) || /impresora|printer/.test(txt)) return "🖨️";
+  if (/vmware|virtualbox|hyper-v|vm/.test(txt)) return "🧩";
+  if (/laptop|desktop|pc|macbook|apple/.test(txt) || p.includes(445) || p.includes(3389)) return "💻";
+  return "❔";
+}
+
+const NOMBRES_PUERTOS = {
+  21: "FTP", 22: "SSH", 23: "Telnet", 53: "DNS", 80: "HTTP", 135: "RPC", 139: "NetBIOS", 443: "HTTPS",
+  445: "SMB", 554: "RTSP", 3389: "RDP", 8008: "Cast", 8009: "Cast", 8080: "HTTP-alt", 9100: "Impresora", 62078: "iPhone",
+};
+
+// ------------------------------------------------ tarjetas de resumen
+async function cargarStats() {
+  const s = await api("/stats");
+  $("st-total").textContent = s.dispositivos.total;
+  $("st-activos").textContent = s.dispositivos.activos;
+  $("st-caidos").textContent = s.dispositivos.caidos;
+  $("st-desconocidos").textContent = s.dispositivos.desconocidos;
+
+  const q = s.calidad;
+  if (q) {
+    const est = $("q-estado");
+    est.textContent = { NORMAL: "✅ Normal", ALTA: "🐢 Lento", CAIDO: "🔴 Sin internet" }[q.estado];
+    est.className = `estado-grande ${q.estado === "NORMAL" ? "verde" : q.estado === "ALTA" ? "amarillo" : "rojo"}`;
+    $("q-fecha").textContent = `Última medición ${hace(q.fecha)}`;
+    $("q-lat").textContent = q.latencia_ms ?? "–";
+    $("q-jit").textContent = q.jitter_ms ?? "–";
+    $("q-perd").textContent = q.perdida_pct ?? "–";
+    $("q-dns").textContent = q.dns_ms ?? "–";
+  }
+  $("resumen-cortes").textContent =
+    `${s.cortes_24h} corte(s) en las últimas 24 h · ${duracion(s.segundos_sin_internet_24h)} sin internet`;
+}
+
+// ------------------------------------------------ dispositivos
+async function cargarDispositivos() {
+  dispositivos = await api("/devices");
+  pintarDispositivos();
+}
+
+function pintarDispositivos() {
+  const texto = $("buscar").value.trim().toLowerCase();
+  const filtro = $("filtro").value;
+
+  const lista = dispositivos.filter((d) => {
+    if (filtro === "activo" && d.estado !== "activo") return false;
+    if (filtro === "caido" && d.estado !== "caido") return false;
+    if (filtro === "desconocido" && d.conocido) return false;
+    const todo = `${d.ip} ${d.mac} ${d.nombre} ${d.hostname} ${d.fabricante}`.toLowerCase();
+    return todo.includes(texto);
+  });
+
+  $("sin-dispositivos").hidden = dispositivos.length > 0;
+  $("lista-dispositivos").innerHTML = lista.map((d) => `
+    <button class="dispositivo ${d.estado}" data-ip="${esc(d.ip)}">
+      <div class="d-cabeza">
+        <div class="d-icono">${icono(d)}</div>
+        <div style="min-width:0">
+          <div class="d-nombre">${esc(d.nombre || d.hostname || "Sin nombre")}</div>
+          <div class="d-ip">${esc(d.ip)}</div>
+        </div>
+      </div>
+      <div class="d-datos">
+        <span>MAC: <b class="mono">${esc(d.mac || "?")}</b></span>
+        <span>Fabricante: <b>${esc(d.fabricante || "Desconocido")}</b></span>
+        <span>Visto: <b>${d.estado === "activo" ? "ahora" : hace(d.ultima_vez)}</b></span>
+      </div>
+      <div class="etiquetas">
+        <span class="estado ${d.estado}">${d.estado === "activo" ? "Activo" : "Caído"}</span>
+        ${d.conocido ? "" : '<span class="estado desconocido">Desconocido</span>'}
+        ${d.puertos.map((p) => `<span class="chip">${p}${NOMBRES_PUERTOS[p] ? " · " + NOMBRES_PUERTOS[p] : ""}</span>`).join("")}
+      </div>
+    </button>`).join("");
+
+  if (dispositivos.length && !lista.length) {
+    $("lista-dispositivos").innerHTML = '<p class="vacio">Ningún dispositivo coincide con la búsqueda.</p>';
+  }
+}
+
+// ------------------------------------------------ modal de detalle
+async function abrirDetalle(ip) {
+  const d = dispositivos.find((x) => x.ip === ip);
+  const hist = await api(`/devices/${ip}/history?limite=30`);
+  const disponibilidad = hist.length
+    ? Math.round((100 * hist.filter((h) => h.estado === "activo").length) / hist.length) : 0;
+
+  $("modal-contenido").innerHTML = `
+    <div class="d-cabeza">
+      <div class="d-icono">${icono(d)}</div>
+      <div><h2 style="margin:0">${esc(d.nombre || d.hostname || "Sin nombre")}</h2>
+      <span class="d-ip">${esc(d.ip)}</span></div>
+    </div>
+    <dl class="info-grid">
+      <dt>Estado</dt><dd><span class="estado ${d.estado}">${d.estado === "activo" ? "Activo" : "Caído"}</span></dd>
+      <dt>MAC</dt><dd class="mono">${esc(d.mac || "?")}</dd>
+      <dt>Fabricante</dt><dd>${esc(d.fabricante)}</dd>
+      <dt>Hostname</dt><dd>${esc(d.hostname || "–")}</dd>
+      <dt>Puertos</dt><dd>${d.puertos.length ? d.puertos.map((p) => `${p} (${NOMBRES_PUERTOS[p] || "?"})`).join(", ") : "Ninguno abierto"}</dd>
+      <dt>Latencia</dt><dd>${d.latencia_ms != null ? d.latencia_ms + " ms" : "–"}</dd>
+      <dt>Primera vez</dt><dd>${fechaBonita(d.primera_vez)}</dd>
+      <dt>Última vez</dt><dd>${fechaBonita(d.ultima_vez)}</dd>
+    </dl>
+    <span class="t-titulo">Últimos escaneos · ${disponibilidad}% disponible</span>
+    <div class="linea-tiempo">
+      ${hist.slice().reverse().map((h) => `<span class="${h.estado}" title="${fechaBonita(h.fecha)} · ${h.estado}"></span>`).join("")}
+    </div>
+    <label class="campo">Nombre (alias)
+      <input id="m-nombre" value="${esc(d.nombre || "")}" placeholder="Ej. Laptop de Joshua">
+    </label>
+    <label class="check"><input type="checkbox" id="m-conocido" ${d.conocido ? "checked" : ""}> Es un dispositivo conocido</label>
+    <div class="modal-botones">
+      <button class="btn btn-peligro" id="m-borrar">Eliminar</button>
+      <button class="btn btn-primario" id="m-guardar">Guardar</button>
+    </div>`;
+
+  $("m-guardar").onclick = async () => {
+    await api(`/devices/${ip}`, {
+      method: "PUT",
+      body: JSON.stringify({ nombre: $("m-nombre").value, conocido: $("m-conocido").checked }),
+    });
+    $("modal").close();
+    toast("Dispositivo actualizado");
+    refrescar();
+  };
+  $("m-borrar").onclick = async () => {
+    if (!confirm(`¿Eliminar ${ip} del inventario?`)) return;
+    await api(`/devices/${ip}`, { method: "DELETE" });
+    $("modal").close();
+    toast("Dispositivo eliminado");
+    refrescar();
+  };
+  $("modal").showModal();
+}
+
+// ------------------------------------------------ calidad de internet
+async function cargarCalidad() {
+  const [resumen, mediciones, cortes] = await Promise.all([
+    api("/quality/summary?horas=24"),
+    api("/quality?limite=12"),
+    api("/outages"),
+  ]);
+  dibujarGrafica(resumen);
+
+  $("tabla-mediciones").innerHTML = mediciones.map((m) => `
+    <tr><td>${fechaBonita(m.fecha, false)}</td><td class="mono">${esc(m.destino)}</td>
+    <td>${m.latencia_ms != null ? m.latencia_ms + " ms" : "–"}</td><td>${m.perdida_pct}%</td>
+    <td><span class="estado ${m.estado}">${m.estado}</span></td></tr>`).join("")
+    || '<tr><td colspan="5" class="t-detalle">Sin mediciones. Presiona "Medir internet".</td></tr>';
+
+  $("tabla-cortes").innerHTML = cortes.map((c) => `
+    <tr><td>${fechaBonita(c.inicio)}</td><td>${c.fin ? fechaBonita(c.fin) : "–"}</td>
+    <td>${duracion(c.duracion_seg)}</td></tr>`).join("")
+    || '<tr><td colspan="3" class="t-detalle">Sin cortes registrados 🎉</td></tr>';
+}
+
+// Gráfica de barras hecha a mano con SVG (sin librerías)
+function dibujarGrafica(datos) {
+  const cont = $("grafica");
+  if (!datos.length) {
+    cont.innerHTML = '<p class="vacio">Todavía no hay mediciones.</p>';
+    return;
+  }
+  const W = 900, H = 240, izq = 40, abajo = 24, arriba = 10;
+  const max = Math.max(150, ...datos.map((d) => d.latencia_ms || 0));
+  const ancho = (W - izq) / datos.length;
+  const y = (v) => arriba + (H - abajo - arriba) * (1 - v / max);
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Latencia en las últimas 24 horas">`;
+  // líneas guía
+  for (const v of [0, 50, 100, 150].filter((v) => v <= max)) {
+    svg += `<line class="eje" x1="${izq}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/>
+            <text class="txt" x="${izq - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  }
+  datos.forEach((d, i) => {
+    const x = izq + i * ancho + 1;
+    const sinInternet = d.latencia_ms == null || d.perdida_pct >= 100;
+    const valor = sinInternet ? max : d.latencia_ms;
+    const color = sinInternet ? "var(--rojo)" : d.latencia_ms > 100 ? "var(--amarillo)" : "var(--primario)";
+    svg += `<rect x="${x}" y="${y(valor)}" width="${Math.max(ancho - 2, 1)}" height="${H - abajo - y(valor)}"
+              fill="${color}" opacity="${sinInternet ? 0.35 : 0.9}" rx="1.5">
+              <title>${fechaBonita(d.fecha)} · ${sinInternet ? "sin internet" : d.latencia_ms + " ms"}</title></rect>`;
+    if (i % Math.ceil(datos.length / 8) === 0) {
+      svg += `<text class="txt" x="${x}" y="${H - 6}">${fechaBonita(d.fecha, false)}</text>`;
+    }
+  });
+  cont.innerHTML = svg + "</svg>";
+}
+
+// ------------------------------------------------ alertas
+const ICONOS_ALERTA = { nuevo: "🆕", caido: "⚠️", regreso: "✅", corte: "🔴", restablecido: "🟢", latencia: "🐢" };
+
+async function cargarAlertas() {
+  const alertas = await api("/alerts?limite=50");
+  const recientes = alertas.filter((a) => Date.now() - new Date(a.fecha) < 86400000).length;
+  $("n-alertas").textContent = recientes || "";
+  $("lista-alertas").innerHTML = alertas.map((a) => `
+    <li><span class="a-icono">${ICONOS_ALERTA[a.tipo] || "📡"}</span>
+      <div><div>${esc(a.mensaje)}</div><div class="a-fecha">${fechaBonita(a.fecha)} · ${hace(a.fecha)}</div></div></li>`).join("")
+    || '<li class="t-detalle">Sin alertas.</li>';
+}
+
+// ------------------------------------------------ botones
+async function conBoton(boton, textoCargando, accion) {
+  const original = boton.textContent;
+  boton.disabled = true;
+  boton.textContent = textoCargando;
+  try {
+    await accion();
+  } catch (e) {
+    toast("❌ " + e.message);
+  } finally {
+    boton.disabled = false;
+    boton.textContent = original;
+  }
+}
+
+let redActual = "la red local";
+
+$("btn-escanear").onclick = () => {
+  const ok = confirm(
+    `Vas a escanear ${redActual}.\n\n` +
+    "Solo hazlo en tu propia red o con permiso del administrador " +
+    "(NO en la red de la escuela sin avisar).\n\n¿Continuar?"
+  );
+  if (ok) escanear();
+};
+
+const escanear = () => conBoton($("btn-escanear"), "Escaneando…", async () => {
+  const r = await api("/scan", { method: "POST", body: "{}" });
+  toast(`✅ ${r.encontrados} dispositivos en ${r.red} (${r.nuevos.length} nuevos, ${r.caidos.length} caídos)`);
+  await refrescar();
+});
+
+$("btn-medir").onclick = () => conBoton($("btn-medir"), "Midiendo…", async () => {
+  const r = await api("/quality/run", { method: "POST" });
+  toast(`Internet: ${r.estado_general} · ${r.latencia_promedio_ms ?? "–"} ms`);
+  await refrescar();
+});
+
+$("buscar").oninput = pintarDispositivos;
+$("filtro").onchange = pintarDispositivos;
+$("lista-dispositivos").onclick = (e) => {
+  const tarjeta = e.target.closest(".dispositivo");
+  if (tarjeta) abrirDetalle(tarjeta.dataset.ip);
+};
+
+// Pestañas
+document.querySelectorAll(".tab").forEach((tab) => {
+  tab.onclick = () => {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("activa", t === tab));
+    document.querySelectorAll(".vista").forEach((v) => (v.hidden = v.id !== `vista-${tab.dataset.vista}`));
+  };
+});
+
+// ------------------------------------------------ arranque
+async function refrescar() {
+  try {
+    await Promise.all([cargarStats(), cargarDispositivos(), cargarCalidad(), cargarAlertas()]);
+    $("aviso-api").hidden = true;
+  } catch (e) {
+    console.error(e);
+    $("aviso-api").hidden = false;
+  }
+}
+
+// Usuario con sesión iniciada
+api("/auth/me").then((u) => {
+  $("nombre-usuario").textContent = u.nombre;
+  $("avatar").textContent = u.nombre.trim().charAt(0).toUpperCase();
+}).catch(() => {});
+
+$("btn-salir").onclick = async () => {
+  await fetch(API + "/auth/logout", { method: "POST" });
+  location.href = "/login.html";
+};
+
+api("/api").then((i) => {
+  redActual = `la red ${i.red_detectada}`;
+  $("red-info").textContent = `Red ${i.red_detectada} · esta PC: ${i.mi_ip}`;
+}).catch(() => {});
+refrescar();
+setInterval(refrescar, 30000); // se actualiza sola cada 30 s

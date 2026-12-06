@@ -1,0 +1,38 @@
+{
+  "_type": "export",
+  "__export_format": 4,
+  "__export_date": "2026-11-20T12:00:00.000Z",
+  "__export_source": "insomnia.desktop.app:v2023.5.8",
+  "resources": [
+    { "_id": "wrk_netwatch", "_type": "workspace", "parentId": null, "name": "NetWatch API", "description": "Pruebas de la API de NetWatch", "scope": "collection" },
+    { "_id": "env_netwatch", "_type": "environment", "parentId": "wrk_netwatch", "name": "Base Environment", "data": { "base_url": "http://127.0.0.1:5000", "ip": "192.168.1.1" } },
+
+    { "_id": "fld_auth", "_type": "request_group", "parentId": "wrk_netwatch", "name": "0. Login (primero esto)", "metaSortKey": 0 },
+    { "_id": "req_register", "_type": "request", "parentId": "fld_auth", "name": "Registrar usuario", "method": "POST", "url": "{{ _.base_url }}/auth/register", "body": { "mimeType": "application/json", "text": "{\n  \"nombre\": \"Usuario de prueba\",\n  \"correo\": \"prueba@netwatch.com\",\n  \"password\": \"prueba1234\"\n}" }, "headers": [{ "name": "Content-Type", "value": "application/json" }], "metaSortKey": 1 },
+    { "_id": "req_login", "_type": "request", "parentId": "fld_auth", "name": "Iniciar sesión", "method": "POST", "url": "{{ _.base_url }}/auth/login", "body": { "mimeType": "application/json", "text": "{\n  \"correo\": \"prueba@netwatch.com\",\n  \"password\": \"prueba1234\"\n}" }, "headers": [{ "name": "Content-Type", "value": "application/json" }], "metaSortKey": 2 },
+    { "_id": "req_me", "_type": "request", "parentId": "fld_auth", "name": "¿Quién soy?", "method": "GET", "url": "{{ _.base_url }}/auth/me", "body": {}, "headers": [], "metaSortKey": 3 },
+    { "_id": "req_logout", "_type": "request", "parentId": "fld_auth", "name": "Cerrar sesión", "method": "POST", "url": "{{ _.base_url }}/auth/logout", "body": {}, "headers": [], "metaSortKey": 4 },
+
+    { "_id": "fld_general", "_type": "request_group", "parentId": "wrk_netwatch", "name": "General", "metaSortKey": 1 },
+    { "_id": "req_info", "_type": "request", "parentId": "fld_general", "name": "Info de la API", "method": "GET", "url": "{{ _.base_url }}/api", "body": {}, "headers": [], "metaSortKey": 1 },
+    { "_id": "req_stats", "_type": "request", "parentId": "fld_general", "name": "Estadísticas", "method": "GET", "url": "{{ _.base_url }}/stats", "body": {}, "headers": [], "metaSortKey": 2 },
+
+    { "_id": "fld_devices", "_type": "request_group", "parentId": "wrk_netwatch", "name": "Dispositivos", "metaSortKey": 2 },
+    { "_id": "req_devices", "_type": "request", "parentId": "fld_devices", "name": "Listar dispositivos", "method": "GET", "url": "{{ _.base_url }}/devices", "body": {}, "headers": [], "metaSortKey": 1 },
+    { "_id": "req_devices_unk", "_type": "request", "parentId": "fld_devices", "name": "Solo desconocidos", "method": "GET", "url": "{{ _.base_url }}/devices", "parameters": [{ "name": "conocido", "value": "false" }], "body": {}, "headers": [], "metaSortKey": 2 },
+    { "_id": "req_device", "_type": "request", "parentId": "fld_devices", "name": "Ver un dispositivo", "method": "GET", "url": "{{ _.base_url }}/devices/{{ _.ip }}", "body": {}, "headers": [], "metaSortKey": 3 },
+    { "_id": "req_history", "_type": "request", "parentId": "fld_devices", "name": "Historial de un dispositivo", "method": "GET", "url": "{{ _.base_url }}/devices/{{ _.ip }}/history", "body": {}, "headers": [], "metaSortKey": 4 },
+    { "_id": "req_put", "_type": "request", "parentId": "fld_devices", "name": "Renombrar / marcar conocido", "method": "PUT", "url": "{{ _.base_url }}/devices/{{ _.ip }}", "body": { "mimeType": "application/json", "text": "{\n  \"nombre\": \"Router de la casa\",\n  \"conocido\": true\n}" }, "headers": [{ "name": "Content-Type", "value": "application/json" }], "metaSortKey": 5 },
+    { "_id": "req_delete", "_type": "request", "parentId": "fld_devices", "name": "Eliminar dispositivo", "method": "DELETE", "url": "{{ _.base_url }}/devices/{{ _.ip }}", "body": {}, "headers": [], "metaSortKey": 6 },
+    { "_id": "req_scan", "_type": "request", "parentId": "fld_devices", "name": "Escanear la red", "method": "POST", "url": "{{ _.base_url }}/scan", "body": { "mimeType": "application/json", "text": "{\n  \"red\": null\n}" }, "headers": [{ "name": "Content-Type", "value": "application/json" }], "metaSortKey": 7 },
+
+    { "_id": "fld_quality", "_type": "request_group", "parentId": "wrk_netwatch", "name": "Calidad de internet", "metaSortKey": 3 },
+    { "_id": "req_quality", "_type": "request", "parentId": "fld_quality", "name": "Historial de mediciones", "method": "GET", "url": "{{ _.base_url }}/quality", "parameters": [{ "name": "limite", "value": "20" }], "body": {}, "headers": [], "metaSortKey": 1 },
+    { "_id": "req_summary", "_type": "request", "parentId": "fld_quality", "name": "Resumen 24 h", "method": "GET", "url": "{{ _.base_url }}/quality/summary", "body": {}, "headers": [], "metaSortKey": 2 },
+    { "_id": "req_run", "_type": "request", "parentId": "fld_quality", "name": "Medir ahora", "method": "POST", "url": "{{ _.base_url }}/quality/run", "body": {}, "headers": [], "metaSortKey": 3 },
+    { "_id": "req_outages", "_type": "request", "parentId": "fld_quality", "name": "Cortes de internet", "method": "GET", "url": "{{ _.base_url }}/outages", "body": {}, "headers": [], "metaSortKey": 4 },
+
+    { "_id": "fld_alerts", "_type": "request_group", "parentId": "wrk_netwatch", "name": "Alertas", "metaSortKey": 4 },
+    { "_id": "req_alerts", "_type": "request", "parentId": "fld_alerts", "name": "Listar alertas", "method": "GET", "url": "{{ _.base_url }}/alerts", "body": {}, "headers": [], "metaSortKey": 1 }
+  ]
+}

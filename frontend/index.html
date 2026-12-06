@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NetWatch · Monitor de red</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- ===================== ENCABEZADO ===================== -->
+  <header class="topbar">
+    <div class="marca">
+      <span class="logo">📡</span>
+      <div>
+        <h1>NetWatch</h1>
+        <p class="sub" id="red-info">Monitor de red local</p>
+      </div>
+    </div>
+    <div class="acciones">
+      <button class="btn" id="btn-medir">⚡ Medir internet</button>
+      <button class="btn btn-primario" id="btn-escanear">🔍 Escanear red</button>
+      <div class="usuario">
+        <span class="avatar" id="avatar">?</span>
+        <b id="nombre-usuario"></b>
+        <button class="btn btn-chico" id="btn-salir">Cerrar sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Aviso cuando la API no está encendida -->
+  <div class="aviso" id="aviso-api" hidden>
+    No se pudo conectar con la API o con MySQL. Prendan MySQL en XAMPP y arranquen el servidor con
+    <code>python app.py</code> dentro de la carpeta <code>backend</code>.
+  </div>
+
+  <main class="contenedor">
+
+    <!-- ===================== TARJETAS RESUMEN ===================== -->
+    <section class="tarjetas">
+      <article class="tarjeta">
+        <span class="t-titulo">Dispositivos</span>
+        <span class="t-valor" id="st-total">–</span>
+        <span class="t-detalle">en el inventario</span>
+      </article>
+      <article class="tarjeta">
+        <span class="t-titulo">Activos</span>
+        <span class="t-valor verde" id="st-activos">–</span>
+        <span class="t-detalle">respondieron el último escaneo</span>
+      </article>
+      <article class="tarjeta">
+        <span class="t-titulo">Caídos</span>
+        <span class="t-valor rojo" id="st-caidos">–</span>
+        <span class="t-detalle">ya no responden</span>
+      </article>
+      <article class="tarjeta">
+        <span class="t-titulo">Desconocidos</span>
+        <span class="t-valor amarillo" id="st-desconocidos">–</span>
+        <span class="t-detalle">sin identificar</span>
+      </article>
+    </section>
+
+    <!-- ===================== PESTAÑAS ===================== -->
+    <nav class="tabs" role="tablist">
+      <button class="tab activa" data-vista="dispositivos">Dispositivos</button>
+      <button class="tab" data-vista="calidad">Calidad de internet</button>
+      <button class="tab" data-vista="alertas">Alertas <span class="badge-n" id="n-alertas"></span></button>
+    </nav>
+
+    <!-- ===================== VISTA: DISPOSITIVOS ===================== -->
+    <section class="vista" id="vista-dispositivos">
+      <div class="barra-filtros">
+        <input type="search" id="buscar" placeholder="Buscar por IP, MAC, nombre o fabricante…">
+        <select id="filtro">
+          <option value="todos">Todos</option>
+          <option value="activo">Activos</option>
+          <option value="caido">Caídos</option>
+          <option value="desconocido">Desconocidos</option>
+        </select>
+      </div>
+      <div class="grid-dispositivos" id="lista-dispositivos"></div>
+      <p class="vacio" id="sin-dispositivos" hidden>
+        No hay dispositivos todavía. Presiona <b>Escanear red</b> o carga datos de ejemplo con
+        <code>python datos_demo.py</code>.
+      </p>
+    </section>
+
+    <!-- ===================== VISTA: CALIDAD ===================== -->
+    <section class="vista" id="vista-calidad" hidden>
+      <div class="calidad-top">
+        <div class="panel estado-internet" id="estado-internet">
+          <span class="t-titulo">Estado del internet</span>
+          <span class="estado-grande" id="q-estado">–</span>
+          <span class="t-detalle" id="q-fecha">Sin mediciones</span>
+        </div>
+        <div class="metricas">
+          <div class="metrica"><span class="t-titulo">Latencia</span><span class="m-valor" id="q-lat">–</span><span class="t-detalle">ms promedio</span></div>
+          <div class="metrica"><span class="t-titulo">Jitter</span><span class="m-valor" id="q-jit">–</span><span class="t-detalle">ms de variación</span></div>
+          <div class="metrica"><span class="t-titulo">Pérdida</span><span class="m-valor" id="q-perd">–</span><span class="t-detalle">% de paquetes</span></div>
+          <div class="metrica"><span class="t-titulo">DNS</span><span class="m-valor" id="q-dns">–</span><span class="t-detalle">ms en resolver</span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-titulo">
+          <h2>Latencia en las últimas 24 horas</h2>
+          <span class="leyenda"><i class="l-normal"></i>Normal <i class="l-alta"></i>Alta <i class="l-caido"></i>Sin internet</span>
+        </div>
+        <div id="grafica" class="grafica"></div>
+      </div>
+
+      <div class="dos-columnas">
+        <div class="panel">
+          <h2>Cortes de internet</h2>
+          <p class="t-detalle" id="resumen-cortes"></p>
+          <table class="tabla">
+            <thead><tr><th>Inicio</th><th>Fin</th><th>Duración</th></tr></thead>
+            <tbody id="tabla-cortes"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h2>Últimas mediciones</h2>
+          <table class="tabla">
+            <thead><tr><th>Hora</th><th>Destino</th><th>Latencia</th><th>Pérdida</th><th>Estado</th></tr></thead>
+            <tbody id="tabla-mediciones"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== VISTA: ALERTAS ===================== -->
+    <section class="vista" id="vista-alertas" hidden>
+      <div class="panel">
+        <h2>Historial de alertas</h2>
+        <p class="t-detalle">Estas mismas alertas se envían por Telegram cuando el bot está configurado.</p>
+        <ul class="lista-alertas" id="lista-alertas"></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pie">NetWatch · Proyecto escolar · Solo escanear redes propias o con permiso</footer>
+
+  <!-- ===================== MODAL DETALLE ===================== -->
+  <dialog id="modal">
+    <form method="dialog" class="modal-cerrar"><button aria-label="Cerrar">✕</button></form>
+    <div id="modal-contenido"></div>
+  </dialog>
+
+  <!-- Notificación pequeña -->
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

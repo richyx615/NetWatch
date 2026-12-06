@@ -1,0 +1,4 @@
+flask
+pymysql
+# Opcional: lista completa de fabricantes por MAC
+# mac-vendor-lookup
