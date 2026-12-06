@@ -452,4 +452,10 @@ if __name__ == "__main__":
     except pymysql.err.OperationalError:
         print("❌ No se pudo conectar a MySQL. Abre XAMPP y dale Start a MySQL.")
         sys.exit(1)
-    app.run(debug=True, port=5000)
+    if "--red" in sys.argv:
+        # Modo red: otras compus del mismo Wi-Fi pueden entrar con http://<tu IP>:5000
+        # Sin debug, porque el depurador de Flask no debe quedar abierto a la red.
+        print("🌐 Modo red: entra desde otra compu con http://<IP de esta compu>:5000")
+        app.run(host="0.0.0.0", port=5000, debug=False)
+    else:
+        app.run(debug=True, port=5000)

@@ -54,6 +54,14 @@ La base de datos `netwatch` y sus tablas **se crean solas** la primera vez.
 En la página, **🔍 Escanear red** escanea su red de verdad y **⚡ Medir internet** hace una medición.
 Para borrar los datos de ejemplo: `python datos_demo.py --vaciar`.
 
+### Entrar desde otra compu (misma red Wi-Fi)
+```powershell
+python app.py --red
+```
+En la otra compu abrir `http://<IP de la compu del servidor>:5000` (la IP sale con `ipconfig` → "Dirección IPv4").
+Si Windows pregunta por el firewall, dar **Permitir**. Si usan VPN (NordVPN), apáguenla o permitan la red local.
+Úsenlo solo en una red de confianza: en ese modo cualquiera del mismo Wi-Fi ve la página de login.
+
 ### Probar los módulos solos (Avance 2)
 ```powershell
 cd backend
