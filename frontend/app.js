@@ -1,6 +1,6 @@
 // =========================================================
 //  NetWatch - lógica de la página
-//  Pide los datos a la API (FastAPI) con fetch y los dibuja.
+//  Pide los datos a la API (Flask) con fetch y los dibuja.
 // =========================================================
 
 // Si la página la sirve Flask, la API está en el mismo lugar.
@@ -55,28 +55,36 @@ function duracion(seg) {
   return h ? `${h} h ${m} min` : m ? `${m} min ${s} s` : `${s} s`;
 }
 
-function toast(msg) {
+// Ícono de la carpeta img/iconos.svg
+const ic = (nombre, clase = "") => `<svg class="ic ${clase}"><use href="img/iconos.svg#${nombre}"/></svg>`;
+
+function toast(msg, tipo = "ok") {
   const t = $("toast");
-  t.textContent = msg;
+  t.className = `toast ${tipo}`;
+  t.innerHTML = ic(tipo === "error" ? "alerta" : "ok") + `<span>${esc(msg)}</span>`;
   t.hidden = false;
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => (t.hidden = true), 3500);
 }
 
-// Adivina un ícono según el fabricante, nombre o puertos
-function icono(d) {
+// Adivina qué tipo de aparato es (según fabricante, nombre o puertos)
+// y regresa el nombre de su imagen en img/dispositivos/
+function tipoDispositivo(d) {
   const txt = `${d.fabricante} ${d.hostname} ${d.nombre}`.toLowerCase();
   const p = d.puertos;
-  if (d.ip.endsWith(".1") || /router|tp-link|cisco|huawei/.test(txt)) return "📡";
-  if (/raspberry/.test(txt)) return "🍓";
-  if (/chromecast|tv|roku/.test(txt) || p.includes(8008)) return "📺";
-  if (/espressif|hue|foco/.test(txt)) return "💡";
-  if (/celular|iphone|android/.test(txt) || p.includes(62078)) return "📱";
-  if (p.includes(9100) || /impresora|printer/.test(txt)) return "🖨️";
-  if (/vmware|virtualbox|hyper-v|vm/.test(txt)) return "🧩";
-  if (/laptop|desktop|pc|macbook|apple/.test(txt) || p.includes(445) || p.includes(3389)) return "💻";
-  return "❔";
+  if (d.ip.endsWith(".1") || /router|tp-link|cisco|huawei|módem|modem/.test(txt)) return "router";
+  if (/raspberry/.test(txt)) return "raspberry";
+  if (/chromecast|tv|roku/.test(txt) || p.includes(8008)) return "tv";
+  if (/espressif|hue|foco/.test(txt)) return "foco";
+  if (/celular|iphone|android|mac privada/.test(txt) || p.includes(62078)) return "celular";
+  if (p.includes(9100) || /impresora|printer/.test(txt)) return "impresora";
+  if (/vmware|virtualbox|hyper-v|servidor|server|\bvm\b/.test(txt)) return "servidor";
+  if (/laptop|macbook|esta computadora/.test(txt)) return "laptop";
+  if (/desktop|pc|apple|dell|lenovo|hp/.test(txt) || p.includes(445) || p.includes(3389)) return "pc";
+  return "desconocido";
 }
+
+const imagen = (d) => `<img src="img/dispositivos/${tipoDispositivo(d)}.svg" alt="">`;
 
 const NOMBRES_PUERTOS = {
   21: "FTP", 22: "SSH", 23: "Telnet", 53: "DNS", 80: "HTTP", 135: "RPC", 139: "NetBIOS", 443: "HTTPS",
@@ -91,11 +99,18 @@ async function cargarStats() {
   $("st-caidos").textContent = s.dispositivos.caidos;
   $("st-desconocidos").textContent = s.dispositivos.desconocidos;
 
+  const d = s.dispositivos;
+  $("bienvenida-estado").textContent =
+    `${d.activos} de ${d.total} dispositivos activos` + (d.desconocidos ? ` · ${d.desconocidos} sin identificar` : "");
+
   const q = s.calidad;
   if (q) {
+    const color = q.estado === "NORMAL" ? "verde" : q.estado === "ALTA" ? "amarillo" : "rojo";
     const est = $("q-estado");
-    est.textContent = { NORMAL: "✅ Normal", ALTA: "🐢 Lento", CAIDO: "🔴 Sin internet" }[q.estado];
-    est.className = `estado-grande ${q.estado === "NORMAL" ? "verde" : q.estado === "ALTA" ? "amarillo" : "rojo"}`;
+    est.textContent = { NORMAL: "Normal", ALTA: "Lento", CAIDO: "Sin internet" }[q.estado];
+    est.className = `estado-grande ${color}`;
+    $("q-icono").className = `estado-icono ${color}`;
+    $("q-icono").innerHTML = ic({ NORMAL: "wifi", ALTA: "medidor", CAIDO: "wifi-off" }[q.estado]);
     $("q-fecha").textContent = `Última medición ${hace(q.fecha)}`;
     $("q-lat").textContent = q.latencia_ms ?? "–";
     $("q-jit").textContent = q.jitter_ms ?? "–";
@@ -127,22 +142,24 @@ function pintarDispositivos() {
   $("sin-dispositivos").hidden = dispositivos.length > 0;
   $("lista-dispositivos").innerHTML = lista.map((d) => `
     <button class="dispositivo ${d.estado}" data-ip="${esc(d.ip)}">
-      <div class="d-cabeza">
-        <div class="d-icono">${icono(d)}</div>
+      <div class="d-imagen">
+        ${imagen(d)}
+        <span class="estado ${d.estado}">${d.estado === "activo" ? "Activo" : "Caído"}</span>
+      </div>
+      <div class="d-cuerpo">
         <div style="min-width:0">
           <div class="d-nombre">${esc(d.nombre || d.hostname || "Sin nombre")}</div>
           <div class="d-ip">${esc(d.ip)}</div>
         </div>
-      </div>
-      <div class="d-datos">
-        <span>MAC: <b class="mono">${esc(d.mac || "?")}</b></span>
-        <span>Fabricante: <b>${esc(d.fabricante || "Desconocido")}</b></span>
-        <span>Visto: <b>${d.estado === "activo" ? "ahora" : hace(d.ultima_vez)}</b></span>
-      </div>
-      <div class="etiquetas">
-        <span class="estado ${d.estado}">${d.estado === "activo" ? "Activo" : "Caído"}</span>
-        ${d.conocido ? "" : '<span class="estado desconocido">Desconocido</span>'}
-        ${d.puertos.map((p) => `<span class="chip">${p}${NOMBRES_PUERTOS[p] ? " · " + NOMBRES_PUERTOS[p] : ""}</span>`).join("")}
+        <div class="d-datos">
+          <span>${ic("red")} <b class="mono">${esc(d.mac || "?")}</b></span>
+          <span>${ic("dispositivos")} <b>${esc(d.fabricante || "Desconocido")}</b></span>
+          <span>${ic("reloj")} <b>${d.estado === "activo" ? "Visto ahora" : "Visto " + hace(d.ultima_vez)}</b></span>
+        </div>
+        <div class="etiquetas">
+          ${d.conocido ? "" : '<span class="estado desconocido">Desconocido</span>'}
+          ${d.puertos.map((p) => `<span class="chip">${p}${NOMBRES_PUERTOS[p] ? " · " + NOMBRES_PUERTOS[p] : ""}</span>`).join("")}
+        </div>
       </div>
     </button>`).join("");
 
@@ -159,11 +176,12 @@ async function abrirDetalle(ip) {
     ? Math.round((100 * hist.filter((h) => h.estado === "activo").length) / hist.length) : 0;
 
   $("modal-contenido").innerHTML = `
-    <div class="d-cabeza">
-      <div class="d-icono">${icono(d)}</div>
-      <div><h2 style="margin:0">${esc(d.nombre || d.hostname || "Sin nombre")}</h2>
+    <div class="modal-cabeza">
+      ${imagen(d)}
+      <div><h2>${esc(d.nombre || d.hostname || "Sin nombre")}</h2>
       <span class="d-ip">${esc(d.ip)}</span></div>
     </div>
+    <div class="modal-cuerpo">
     <dl class="info-grid">
       <dt>Estado</dt><dd><span class="estado ${d.estado}">${d.estado === "activo" ? "Activo" : "Caído"}</span></dd>
       <dt>MAC</dt><dd class="mono">${esc(d.mac || "?")}</dd>
@@ -183,8 +201,9 @@ async function abrirDetalle(ip) {
     </label>
     <label class="check"><input type="checkbox" id="m-conocido" ${d.conocido ? "checked" : ""}> Es un dispositivo conocido</label>
     <div class="modal-botones">
-      <button class="btn btn-peligro" id="m-borrar">Eliminar</button>
-      <button class="btn btn-primario" id="m-guardar">Guardar</button>
+      <button class="btn btn-peligro" id="m-borrar">${ic("basura")} Eliminar</button>
+      <button class="btn btn-primario" id="m-guardar">${ic("guardar")} Guardar</button>
+    </div>
     </div>`;
 
   $("m-guardar").onclick = async () => {
@@ -224,7 +243,7 @@ async function cargarCalidad() {
   $("tabla-cortes").innerHTML = cortes.map((c) => `
     <tr><td>${fechaBonita(c.inicio)}</td><td>${c.fin ? fechaBonita(c.fin) : "–"}</td>
     <td>${duracion(c.duracion_seg)}</td></tr>`).join("")
-    || '<tr><td colspan="3" class="t-detalle">Sin cortes registrados 🎉</td></tr>';
+    || '<tr><td colspan="3" class="t-detalle">Sin cortes registrados</td></tr>';
 }
 
 // Gráfica de barras hecha a mano con SVG (sin librerías)
@@ -261,30 +280,37 @@ function dibujarGrafica(datos) {
 }
 
 // ------------------------------------------------ alertas
-const ICONOS_ALERTA = { nuevo: "🆕", caido: "⚠️", regreso: "✅", corte: "🔴", restablecido: "🟢", latencia: "🐢" };
+// tipo de alerta -> [ícono, color]
+const ICONOS_ALERTA = {
+  nuevo: ["nuevo", "amarillo"], caido: ["alerta", "rojo"], regreso: ["ok", "verde"],
+  corte: ["wifi-off", "rojo"], restablecido: ["wifi", "verde"], latencia: ["medidor", "amarillo"],
+};
 
 async function cargarAlertas() {
   const alertas = await api("/alerts?limite=50");
   const recientes = alertas.filter((a) => Date.now() - new Date(a.fecha) < 86400000).length;
   $("n-alertas").textContent = recientes || "";
-  $("lista-alertas").innerHTML = alertas.map((a) => `
-    <li><span class="a-icono">${ICONOS_ALERTA[a.tipo] || "📡"}</span>
-      <div><div>${esc(a.mensaje)}</div><div class="a-fecha">${fechaBonita(a.fecha)} · ${hace(a.fecha)}</div></div></li>`).join("")
+  $("lista-alertas").innerHTML = alertas.map((a) => {
+    const [nombre, color] = ICONOS_ALERTA[a.tipo] || ["campana", ""];
+    return `
+    <li><span class="a-icono ${color}">${ic(nombre)}</span>
+      <div><div>${esc(a.mensaje)}</div><div class="a-fecha">${fechaBonita(a.fecha)} · ${hace(a.fecha)}</div></div></li>`;
+  }).join("")
     || '<li class="t-detalle">Sin alertas.</li>';
 }
 
 // ------------------------------------------------ botones
 async function conBoton(boton, textoCargando, accion) {
-  const original = boton.textContent;
+  const original = boton.innerHTML;
   boton.disabled = true;
-  boton.textContent = textoCargando;
+  boton.innerHTML = ic("cargando", "girando") + `<span>${textoCargando}</span>`;
   try {
     await accion();
   } catch (e) {
-    toast("❌ " + e.message);
+    toast(e.message, "error");
   } finally {
     boton.disabled = false;
-    boton.textContent = original;
+    boton.innerHTML = original;
   }
 }
 
@@ -301,7 +327,7 @@ $("btn-escanear").onclick = () => {
 
 const escanear = () => conBoton($("btn-escanear"), "Escaneando…", async () => {
   const r = await api("/scan", { method: "POST", body: "{}" });
-  toast(`✅ ${r.encontrados} dispositivos en ${r.red} (${r.nuevos.length} nuevos, ${r.caidos.length} caídos)`);
+  toast(`${r.encontrados} dispositivos en ${r.red} (${r.nuevos.length} nuevos, ${r.caidos.length} caídos)`);
   await refrescar();
 });
 
@@ -318,11 +344,21 @@ $("lista-dispositivos").onclick = (e) => {
   if (tarjeta) abrirDetalle(tarjeta.dataset.ip);
 };
 
-// Pestañas
+// Pestañas del menú lateral (cambian la vista y el título de arriba)
+const TITULOS = {
+  dispositivos: ["Dispositivos", "Todo lo que está conectado a tu red"],
+  calidad: ["Calidad de internet", "Latencia, jitter, pérdida de paquetes y DNS"],
+  alertas: ["Alertas", "Dispositivos nuevos, caídas y cortes de internet"],
+  solicitudes: ["Solicitudes", "Aprueba o rechaza a quién puede entrar"],
+};
+
 document.querySelectorAll(".tab").forEach((tab) => {
   tab.onclick = () => {
+    const vista = tab.dataset.vista;
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("activa", t === tab));
-    document.querySelectorAll(".vista").forEach((v) => (v.hidden = v.id !== `vista-${tab.dataset.vista}`));
+    document.querySelectorAll(".vista").forEach((v) => (v.hidden = v.id !== `vista-${vista}`));
+    document.querySelector(".bienvenida").hidden = vista !== "dispositivos";
+    [$("titulo-vista").textContent, $("subtitulo-vista").textContent] = TITULOS[vista];
   };
 });
 
@@ -332,8 +368,8 @@ let esAdmin = false;
 function botonesUsuario(u) {
   if (u.rol === "admin") return "";
   const b = [];
-  if (u.estado !== "aprobado") b.push(`<button class="btn btn-chico btn-aprobar" data-accion="aprobar" data-id="${u.id}">✔ Aprobar</button>`);
-  if (u.estado !== "rechazado") b.push(`<button class="btn btn-chico btn-rechazar" data-accion="rechazar" data-id="${u.id}">✖ ${u.estado === "aprobado" ? "Quitar acceso" : "Rechazar"}</button>`);
+  if (u.estado !== "aprobado") b.push(`<button class="btn btn-chico btn-aprobar" data-accion="aprobar" data-id="${u.id}">${ic("check")} Aprobar</button>`);
+  if (u.estado !== "rechazado") b.push(`<button class="btn btn-chico btn-rechazar" data-accion="rechazar" data-id="${u.id}">${ic("x")} ${u.estado === "aprobado" ? "Quitar acceso" : "Rechazar"}</button>`);
   return `<div class="acciones-fila">${b.join("")}</div>`;
 }
 
@@ -343,13 +379,17 @@ async function cargarSolicitudes() {
   const pendientes = usuarios.filter((u) => u.estado === "pendiente");
   $("n-solicitudes").textContent = pendientes.length || "";
 
+  // Nombre con su avatar (la inicial)
+  const persona = (u) =>
+    `<span class="persona"><span class="avatar">${esc(u.nombre.trim().charAt(0).toUpperCase())}</span>${esc(u.nombre)}</span>`;
+
   $("tabla-pendientes").innerHTML = pendientes.map((u) => `
-    <tr><td>${esc(u.nombre)}</td><td>${esc(u.correo)}</td><td>${fechaBonita(u.creado)}</td><td>${botonesUsuario(u)}</td></tr>`).join("")
-    || '<tr><td colspan="4" class="t-detalle">No hay solicitudes pendientes 🎉</td></tr>';
+    <tr><td>${persona(u)}</td><td>${esc(u.correo)}</td><td>${fechaBonita(u.creado)}</td><td>${botonesUsuario(u)}</td></tr>`).join("")
+    || '<tr><td colspan="4" class="t-detalle">No hay solicitudes pendientes</td></tr>';
 
   $("tabla-usuarios").innerHTML = usuarios.map((u) => `
-    <tr><td>${esc(u.nombre)}</td><td>${esc(u.correo)}</td>
-    <td>${u.rol === "admin" ? '<span class="estado admin">Admin</span>' : "Usuario"}</td>
+    <tr><td>${persona(u)}</td><td>${esc(u.correo)}</td>
+    <td>${u.rol === "admin" ? `<span class="estado admin">Admin</span>` : "Usuario"}</td>
     <td><span class="estado ${u.estado}">${u.estado}</span></td><td>${botonesUsuario(u)}</td></tr>`).join("");
 }
 
@@ -363,7 +403,7 @@ $("vista-solicitudes").onclick = async (e) => {
     toast(r.mensaje);
     await cargarSolicitudes();
   } catch (err) {
-    toast("❌ " + err.message);
+    toast(err.message, "error");
     boton.disabled = false;
   }
 };
@@ -383,6 +423,8 @@ async function refrescar() {
 api("/auth/me").then((u) => {
   $("nombre-usuario").textContent = u.nombre;
   $("avatar").textContent = u.nombre.trim().charAt(0).toUpperCase();
+  $("saludo").textContent = `Hola, ${u.nombre.split(" ")[0]}`;
+  $("rol-usuario").textContent = u.rol === "admin" ? "Administrador" : "Usuario";
   // Solo el admin ve la pestaña de solicitudes (y la API también lo revisa)
   esAdmin = u.rol === "admin";
   $("tab-solicitudes").hidden = !esAdmin;

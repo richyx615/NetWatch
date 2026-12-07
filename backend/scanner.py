@@ -8,7 +8,7 @@ Pasos:
  4. Revisa algunos puertos comunes en cada dispositivo activo.
  5. Guarda todo en la base de datos y lanza alertas.
 
-⚠️ Solo usar en nuestra propia red o con permiso del administrador.
+AVISO: Solo usar en nuestra propia red o con permiso del administrador.
 Se puede probar solo:  python scanner.py
 """
 import ipaddress

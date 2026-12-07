@@ -1,12 +1,14 @@
-# 📡 NetWatch
+<p align="center"><img src="frontend/img/logo.svg" width="96" alt="Logo de NetWatch"></p>
+
+# NetWatch
 
 Monitor de red: **inventario de dispositivos** y **calidad de internet**, con API REST (**Flask**), base de datos **MySQL (XAMPP)**, página web y alertas por Telegram.
 
-> ⚠️ Solo escaneen su propia red o una donde tengan permiso del administrador.
+> **Aviso:** Solo escaneen su propia red o una donde tengan permiso del administrador.
 
 ---
 
-## 📁 Qué hay en cada carpeta
+## Qué hay en cada carpeta
 
 ```
 NetWatch/
@@ -23,14 +25,16 @@ NetWatch/
 ├── frontend/
 │   ├── index.html       ← La página (dashboard)
 │   ├── styles.css       ← Diseño
-│   └── app.js           ← Pide los datos a la API y los dibuja
+│   ├── app.js           ← Pide los datos a la API y los dibuja
+│   ├── login.html       ← Login y registro (con auth.js)
+│   └── img/             ← Logo, íconos e imágenes de los dispositivos (SVG, funcionan sin internet)
 ├── insomnia/
 │   └── NetWatch_Insomnia.json  ← Colección para importar en Insomnia
 ├── .env.example         ← Plantilla de configuración (MySQL y Telegram)
 └── requirements.txt
 ```
 
-## 🚀 Cómo correrlo (Windows)
+## Cómo correrlo (Windows)
 
 1. Abrir el **panel de XAMPP** y darle **Start** a **MySQL**.
    (Si su MySQL tiene contraseña, copien `.env.example` como `.env` y pónganla en `DB_PASSWORD`.)
@@ -51,7 +55,7 @@ NetWatch/
 
 La base de datos `netwatch` y sus tablas **se crean solas** la primera vez.
 
-En la página, **🔍 Escanear red** escanea su red de verdad y **⚡ Medir internet** hace una medición.
+En la página, **Escanear red** escanea su red de verdad y **Medir internet** hace una medición.
 Para borrar los datos de ejemplo: `python datos_demo.py --vaciar`.
 
 ### Entrar desde otra compu (misma red Wi-Fi)
@@ -75,9 +79,9 @@ python medidor.py
 3. Mandarle un mensaje al bot, abrir `https://api.telegram.org/bot<TOKEN>/getUpdates` y copiar el `chat.id` en `TELEGRAM_CHAT_ID`.
 4. En otra terminal: `python monitor.py` (se queda corriendo).
 
-## 🔌 Endpoints de la API
+## Endpoints de la API
 
-### 🔐 Login
+### Login
 
 Todas las rutas (menos las de `/auth`) piden haber **iniciado sesión**. Si no, responden `401`.
 
@@ -88,12 +92,12 @@ Todas las rutas (menos las de `/auth`) piden haber **iniciado sesión**. Si no, 
 | GET | `/auth/me` | – | Dice quién tiene la sesión |
 | POST | `/auth/logout` | – | Cierra la sesión |
 
-### 👑 Administrador y solicitudes de registro
+### Administrador y solicitudes de registro
 
 - El **primer usuario** que se registra se vuelve **administrador** y entra directo.
   (Si la base ya tenía usuarios de antes, el más antiguo se vuelve admin al arrancar `app.py`.)
 - Todos los demás, al registrarse, quedan **pendientes**: no pueden iniciar sesión (responde `403`) hasta que el admin los apruebe.
-- El admin ve la pestaña **👑 Solicitudes** en la página, con dos tablas: solicitudes pendientes y todos los usuarios. Ahí puede **Aprobar**, **Rechazar** o **Quitar acceso**.
+- El admin ve la pestaña **Solicitudes** en la página, con dos tablas: solicitudes pendientes y todos los usuarios. Ahí puede **Aprobar**, **Rechazar** o **Quitar acceso**.
 - Si el admin le quita el acceso a alguien que ya estaba dentro, su sesión se cierra en la siguiente petición.
 - Las rutas `/admin/...` las revisa la API: si no eres admin responde `403`, aunque llames desde Insomnia.
 
@@ -131,7 +135,7 @@ Para `POST` y `PUT` se usa **Body → JSON**, igual que en clase. Ejemplo de `PU
 { "nombre": "Celular de Ana", "conocido": true }
 ```
 
-## 🗄️ Base de datos (MySQL)
+## Base de datos (MySQL)
 
 Se llama **`netwatch`** y se crea sola al correr `app.py` (o `datos_demo.py`). Tablas (ver `backend/schema.sql`):
 
@@ -145,14 +149,14 @@ Se llama **`netwatch`** y se crea sola al correr `app.py` (o `datos_demo.py`). T
 Para verla: **phpMyAdmin** (http://localhost/phpmyadmin, hay que prender también Apache en XAMPP) o **MySQL Workbench** (conexión `localhost:3306`, usuario `root`).
 También pueden abrir `schema.sql` en Workbench y ejecutarlo a mano para mostrar cómo se crean las tablas.
 
-## 🧠 Lógica de estado
+## Lógica de estado
 
 - Si el ping falla → **CAÍDO**
 - Si la latencia es mayor a 100 ms → **ALTA**
 - Si no → **NORMAL**
 - Si **todos** los destinos (8.8.8.8, 1.1.1.1, google.com) fallan → se registra un **corte**.
 
-## 💡 Notas
+## Notas
 
 - Los celulares modernos usan **MAC privada (aleatoria)**; NetWatch lo detecta y lo marca así.
 - El fabricante viene de una lista corta; para la lista completa: `pip install mac-vendor-lookup`.

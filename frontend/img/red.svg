@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <!-- Ilustración: un router conectado a varios dispositivos (para fondos oscuros) -->
+  <g stroke="#fff" stroke-width="2" stroke-dasharray="6 6" opacity=".45" fill="none">
+    <path d="M200 150 L80 70"/><path d="M200 150 L320 70"/><path d="M200 150 L70 225"/>
+    <path d="M200 150 L330 225"/><path d="M200 150 L200 262"/>
+  </g>
+  <g fill="#fff" opacity=".9"><circle cx="140" cy="110" r="3"/><circle cx="262" cy="108" r="3"/><circle cx="133" cy="190" r="3"/><circle cx="268" cy="190" r="3"/><circle cx="200" cy="208" r="3"/></g>
+
+  <!-- ondas del router -->
+  <g fill="none" stroke="#5eead4" stroke-width="3" stroke-linecap="round">
+    <circle cx="200" cy="150" r="62" opacity=".25"/><circle cx="200" cy="150" r="86" opacity=".14"/>
+  </g>
+  <!-- router al centro -->
+  <circle cx="200" cy="150" r="44" fill="#fff"/>
+  <g transform="translate(168 118)">
+    <path d="M22 18a14 14 0 0 1 20 0" fill="none" stroke="#14b8a6" stroke-width="3" stroke-linecap="round"/>
+    <path d="M16 12a22 22 0 0 1 32 0" fill="none" stroke="#14b8a6" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+    <path d="M27.5 24a6 6 0 0 1 9 0" fill="none" stroke="#14b8a6" stroke-width="3" stroke-linecap="round"/>
+    <rect x="6" y="34" width="52" height="18" rx="6" fill="#334155"/>
+    <circle cx="16" cy="43" r="2.5" fill="#22c55e"/><circle cx="24" cy="43" r="2.5" fill="#22c55e"/><circle cx="32" cy="43" r="2.5" fill="#f59e0b"/>
+  </g>
+
+  <!-- laptop -->
+  <circle cx="80" cy="70" r="34" fill="#fff"/>
+  <g transform="translate(60 52) scale(.62)">
+    <rect x="11" y="12" width="42" height="29" rx="3" fill="#1e293b"/><rect x="14" y="15" width="36" height="23" rx="1.5" fill="#6366f1"/>
+    <path d="M5 44h54l-3 6H8z" fill="#94a3b8"/>
+  </g>
+  <!-- celular -->
+  <circle cx="320" cy="70" r="34" fill="#fff"/>
+  <g transform="translate(300 50) scale(.62)">
+    <rect x="19" y="5" width="26" height="54" rx="6" fill="#1e293b"/><rect x="22" y="10" width="20" height="42" rx="3" fill="#14b8a6"/>
+  </g>
+  <!-- tv -->
+  <circle cx="70" cy="225" r="34" fill="#fff"/>
+  <g transform="translate(50 205) scale(.62)">
+    <rect x="4" y="12" width="56" height="34" rx="3" fill="#1e293b"/><rect x="7" y="15" width="50" height="28" rx="1.5" fill="#f472b6"/>
+    <path d="M28 24v10l9-5z" fill="#fff"/><rect x="12" y="50" width="40" height="3" rx="1.5" fill="#94a3b8"/>
+  </g>
+  <!-- impresora -->
+  <circle cx="330" cy="225" r="34" fill="#fff"/>
+  <g transform="translate(310 205) scale(.62)">
+    <rect x="17" y="6" width="30" height="16" rx="2" fill="#e2e8f0"/><rect x="8" y="20" width="48" height="24" rx="5" fill="#475569"/>
+    <rect x="17" y="38" width="30" height="20" rx="1.5" fill="#fff" stroke="#cbd5e1"/><circle cx="48" cy="32" r="2.5" fill="#22c55e"/>
+  </g>
+  <!-- desconocido (alerta) -->
+  <circle cx="200" cy="262" r="26" fill="#fef3c7"/>
+  <path d="M192 255a8 8 0 1 1 12 6.9c-2.5 1.4-4 3-4 5.6" fill="none" stroke="#b45309" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="200" cy="274" r="2.4" fill="#b45309"/>
+  <circle cx="220" cy="244" r="7" fill="#ef4444"/><text x="220" y="248" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="10" font-weight="700" fill="#fff">!</text>
+</svg>

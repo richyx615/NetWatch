@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Logo de NetWatch: una lupa (vigilar) con la señal de Wi-Fi adentro (la red) -->
+  <defs>
+    <linearGradient id="nw-fondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f46e5"/>
+      <stop offset=".55" stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#14b8a6"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#nw-fondo)"/>
+
+  <!-- mango de la lupa -->
+  <line x1="40" y1="40" x2="51" y2="51" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+  <!-- lente -->
+  <circle cx="28" cy="28" r="16" fill="#ffffff" fill-opacity=".16" stroke="#ffffff" stroke-width="4.5"/>
+
+  <!-- señal de Wi-Fi dentro de la lente -->
+  <g fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round">
+    <path d="M20.2 26.2 A11 11 0 0 1 35.8 26.2"/>
+    <path d="M23.8 29.8 A6 6 0 0 1 32.2 29.8" />
+  </g>
+  <circle cx="28" cy="34" r="2.6" fill="#5eead4"/>
+</svg>

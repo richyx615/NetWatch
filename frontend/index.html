@@ -4,167 +4,216 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NetWatch · Monitor de red</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>">
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="app">
 
-  <!-- ===================== ENCABEZADO ===================== -->
-  <header class="topbar">
+  <!-- ===================== MENÚ LATERAL ===================== -->
+  <aside class="lateral">
     <div class="marca">
-      <span class="logo">📡</span>
+      <img src="img/logo.svg" alt="" class="logo">
       <div>
-        <h1>NetWatch</h1>
-        <p class="sub" id="red-info">Monitor de red local</p>
+        <span class="marca-nombre">NetWatch</span>
+        <span class="marca-sub">Monitor de red</span>
       </div>
     </div>
-    <div class="acciones">
-      <button class="btn" id="btn-medir">⚡ Medir internet</button>
-      <button class="btn btn-primario" id="btn-escanear">🔍 Escanear red</button>
-      <div class="usuario">
-        <span class="avatar" id="avatar">?</span>
-        <b id="nombre-usuario"></b>
-        <button class="btn btn-chico" id="btn-salir">Cerrar sesión</button>
-      </div>
-    </div>
-  </header>
 
-  <!-- Aviso cuando la API no está encendida -->
-  <div class="aviso" id="aviso-api" hidden>
-    No se pudo conectar con la API o con MySQL. Prendan MySQL en XAMPP y arranquen el servidor con
-    <code>python app.py</code> dentro de la carpeta <code>backend</code>.
-  </div>
-
-  <main class="contenedor">
-
-    <!-- ===================== TARJETAS RESUMEN ===================== -->
-    <section class="tarjetas">
-      <article class="tarjeta">
-        <span class="t-titulo">Dispositivos</span>
-        <span class="t-valor" id="st-total">–</span>
-        <span class="t-detalle">en el inventario</span>
-      </article>
-      <article class="tarjeta">
-        <span class="t-titulo">Activos</span>
-        <span class="t-valor verde" id="st-activos">–</span>
-        <span class="t-detalle">respondieron el último escaneo</span>
-      </article>
-      <article class="tarjeta">
-        <span class="t-titulo">Caídos</span>
-        <span class="t-valor rojo" id="st-caidos">–</span>
-        <span class="t-detalle">ya no responden</span>
-      </article>
-      <article class="tarjeta">
-        <span class="t-titulo">Desconocidos</span>
-        <span class="t-valor amarillo" id="st-desconocidos">–</span>
-        <span class="t-detalle">sin identificar</span>
-      </article>
-    </section>
-
-    <!-- ===================== PESTAÑAS ===================== -->
-    <nav class="tabs" role="tablist">
-      <button class="tab activa" data-vista="dispositivos">Dispositivos</button>
-      <button class="tab" data-vista="calidad">Calidad de internet</button>
-      <button class="tab" data-vista="alertas">Alertas <span class="badge-n" id="n-alertas"></span></button>
+    <nav class="menu" role="tablist">
+      <button class="tab activa" data-vista="dispositivos">
+        <svg class="ic"><use href="img/iconos.svg#dispositivos"/></svg><span>Dispositivos</span>
+      </button>
+      <button class="tab" data-vista="calidad">
+        <svg class="ic"><use href="img/iconos.svg#actividad"/></svg><span>Calidad de internet</span>
+      </button>
+      <button class="tab" data-vista="alertas">
+        <svg class="ic"><use href="img/iconos.svg#campana"/></svg><span>Alertas</span>
+        <span class="badge-n" id="n-alertas"></span>
+      </button>
       <!-- Solo se muestra si el usuario es administrador -->
-      <button class="tab" data-vista="solicitudes" id="tab-solicitudes" hidden>👑 Solicitudes <span class="badge-n" id="n-solicitudes"></span></button>
+      <button class="tab" data-vista="solicitudes" id="tab-solicitudes" hidden>
+        <svg class="ic"><use href="img/iconos.svg#escudo"/></svg><span>Solicitudes</span>
+        <span class="badge-n" id="n-solicitudes"></span>
+      </button>
     </nav>
 
-    <!-- ===================== VISTA: DISPOSITIVOS ===================== -->
-    <section class="vista" id="vista-dispositivos">
-      <div class="barra-filtros">
-        <input type="search" id="buscar" placeholder="Buscar por IP, MAC, nombre o fabricante…">
-        <select id="filtro">
-          <option value="todos">Todos</option>
-          <option value="activo">Activos</option>
-          <option value="caido">Caídos</option>
-          <option value="desconocido">Desconocidos</option>
-        </select>
-      </div>
-      <div class="grid-dispositivos" id="lista-dispositivos"></div>
-      <p class="vacio" id="sin-dispositivos" hidden>
-        No hay dispositivos todavía. Presiona <b>Escanear red</b> o carga datos de ejemplo con
-        <code>python datos_demo.py</code>.
-      </p>
-    </section>
+    <div class="lateral-red">
+      <svg class="ic"><use href="img/iconos.svg#red"/></svg>
+      <span id="red-info">Red local</span>
+    </div>
 
-    <!-- ===================== VISTA: CALIDAD ===================== -->
-    <section class="vista" id="vista-calidad" hidden>
-      <div class="calidad-top">
-        <div class="panel estado-internet" id="estado-internet">
-          <span class="t-titulo">Estado del internet</span>
-          <span class="estado-grande" id="q-estado">–</span>
-          <span class="t-detalle" id="q-fecha">Sin mediciones</span>
-        </div>
-        <div class="metricas">
-          <div class="metrica"><span class="t-titulo">Latencia</span><span class="m-valor" id="q-lat">–</span><span class="t-detalle">ms promedio</span></div>
-          <div class="metrica"><span class="t-titulo">Jitter</span><span class="m-valor" id="q-jit">–</span><span class="t-detalle">ms de variación</span></div>
-          <div class="metrica"><span class="t-titulo">Pérdida</span><span class="m-valor" id="q-perd">–</span><span class="t-detalle">% de paquetes</span></div>
-          <div class="metrica"><span class="t-titulo">DNS</span><span class="m-valor" id="q-dns">–</span><span class="t-detalle">ms en resolver</span></div>
-        </div>
+    <div class="usuario">
+      <span class="avatar" id="avatar">?</span>
+      <div class="usuario-datos">
+        <b id="nombre-usuario"></b>
+        <span id="rol-usuario">Usuario</span>
       </div>
+      <button class="btn-icono" id="btn-salir" title="Cerrar sesión" aria-label="Cerrar sesión">
+        <svg class="ic"><use href="img/iconos.svg#salir"/></svg>
+      </button>
+    </div>
+  </aside>
 
-      <div class="panel">
-        <div class="panel-titulo">
-          <h2>Latencia en las últimas 24 horas</h2>
-          <span class="leyenda"><i class="l-normal"></i>Normal <i class="l-alta"></i>Alta <i class="l-caido"></i>Sin internet</span>
-        </div>
-        <div id="grafica" class="grafica"></div>
+  <!-- ===================== CONTENIDO ===================== -->
+  <div class="principal">
+    <header class="encabezado">
+      <div>
+        <h1 id="titulo-vista">Dispositivos</h1>
+        <p class="sub" id="subtitulo-vista">Todo lo que está conectado a tu red</p>
       </div>
+      <div class="acciones">
+        <button class="btn" id="btn-medir">
+          <svg class="ic"><use href="img/iconos.svg#rayo"/></svg><span>Medir internet</span>
+        </button>
+        <button class="btn btn-primario" id="btn-escanear">
+          <svg class="ic"><use href="img/iconos.svg#radar"/></svg><span>Escanear red</span>
+        </button>
+      </div>
+    </header>
 
-      <div class="dos-columnas">
+    <!-- Aviso cuando la API no está encendida -->
+    <div class="aviso" id="aviso-api" hidden>
+      <svg class="ic"><use href="img/iconos.svg#enchufe"/></svg>
+      <span>No se pudo conectar con la API o con MySQL. Prendan MySQL en XAMPP y arranquen el servidor con
+      <code>python app.py</code> dentro de la carpeta <code>backend</code>.</span>
+    </div>
+
+    <main class="contenedor">
+
+      <!-- ===================== BIENVENIDA ===================== -->
+      <section class="bienvenida">
+        <div class="bienvenida-texto">
+          <span class="bienvenida-etiqueta"><svg class="ic"><use href="img/iconos.svg#wifi"/></svg> <span id="bienvenida-estado">Revisando tu red…</span></span>
+          <h2 id="saludo">Hola</h2>
+          <p>NetWatch vigila quién está conectado a tu red y qué tan bien funciona tu internet.</p>
+        </div>
+        <img src="img/red.svg" alt="Ilustración de una red: un router conectado a varios dispositivos" class="bienvenida-img">
+      </section>
+
+      <!-- ===================== TARJETAS RESUMEN ===================== -->
+      <section class="tarjetas">
+        <article class="tarjeta">
+          <span class="t-icono azul"><svg class="ic"><use href="img/iconos.svg#dispositivos"/></svg></span>
+          <div><span class="t-valor" id="st-total">–</span><span class="t-titulo">Dispositivos</span></div>
+        </article>
+        <article class="tarjeta">
+          <span class="t-icono verde"><svg class="ic"><use href="img/iconos.svg#ok"/></svg></span>
+          <div><span class="t-valor" id="st-activos">–</span><span class="t-titulo">Activos</span></div>
+        </article>
+        <article class="tarjeta">
+          <span class="t-icono rojo"><svg class="ic"><use href="img/iconos.svg#caido"/></svg></span>
+          <div><span class="t-valor" id="st-caidos">–</span><span class="t-titulo">Caídos</span></div>
+        </article>
+        <article class="tarjeta">
+          <span class="t-icono amarillo"><svg class="ic"><use href="img/iconos.svg#pregunta"/></svg></span>
+          <div><span class="t-valor" id="st-desconocidos">–</span><span class="t-titulo">Desconocidos</span></div>
+        </article>
+      </section>
+
+      <!-- ===================== VISTA: DISPOSITIVOS ===================== -->
+      <section class="vista" id="vista-dispositivos">
+        <div class="barra-filtros">
+          <label class="buscador">
+            <svg class="ic"><use href="img/iconos.svg#buscar"/></svg>
+            <input type="search" id="buscar" placeholder="Buscar por IP, MAC, nombre o fabricante…">
+          </label>
+          <select id="filtro">
+            <option value="todos">Todos</option>
+            <option value="activo">Activos</option>
+            <option value="caido">Caídos</option>
+            <option value="desconocido">Desconocidos</option>
+          </select>
+        </div>
+        <div class="grid-dispositivos" id="lista-dispositivos"></div>
+        <div class="vacio" id="sin-dispositivos" hidden>
+          <img src="img/dispositivos/router.svg" alt="" class="vacio-img">
+          <h3>Todavía no hay dispositivos</h3>
+          <p>Presiona <b>Escanear red</b> para buscar lo que está conectado, o carga datos de ejemplo con
+          <code>python datos_demo.py</code>.</p>
+        </div>
+      </section>
+
+      <!-- ===================== VISTA: CALIDAD ===================== -->
+      <section class="vista" id="vista-calidad" hidden>
+        <div class="calidad-top">
+          <div class="panel estado-internet" id="estado-internet">
+            <span class="estado-icono" id="q-icono"><svg class="ic"><use href="img/iconos.svg#wifi"/></svg></span>
+            <span class="t-titulo">Estado del internet</span>
+            <span class="estado-grande" id="q-estado">–</span>
+            <span class="t-detalle" id="q-fecha">Sin mediciones</span>
+          </div>
+          <div class="metricas">
+            <div class="metrica"><span class="m-icono"><svg class="ic"><use href="img/iconos.svg#medidor"/></svg></span><span class="t-titulo">Latencia</span><span class="m-valor" id="q-lat">–</span><span class="t-detalle">ms promedio</span></div>
+            <div class="metrica"><span class="m-icono"><svg class="ic"><use href="img/iconos.svg#ondas"/></svg></span><span class="t-titulo">Jitter</span><span class="m-valor" id="q-jit">–</span><span class="t-detalle">ms de variación</span></div>
+            <div class="metrica"><span class="m-icono"><svg class="ic"><use href="img/iconos.svg#paquete"/></svg></span><span class="t-titulo">Pérdida</span><span class="m-valor" id="q-perd">–</span><span class="t-detalle">% de paquetes</span></div>
+            <div class="metrica"><span class="m-icono"><svg class="ic"><use href="img/iconos.svg#globo"/></svg></span><span class="t-titulo">DNS</span><span class="m-valor" id="q-dns">–</span><span class="t-detalle">ms en resolver</span></div>
+          </div>
+        </div>
+
         <div class="panel">
-          <h2>Cortes de internet</h2>
-          <p class="t-detalle" id="resumen-cortes"></p>
+          <div class="panel-titulo">
+            <h2>Latencia en las últimas 24 horas</h2>
+            <span class="leyenda"><i class="l-normal"></i>Normal <i class="l-alta"></i>Alta <i class="l-caido"></i>Sin internet</span>
+          </div>
+          <div id="grafica" class="grafica"></div>
+        </div>
+
+        <div class="dos-columnas">
+          <div class="panel">
+            <h2><svg class="ic"><use href="img/iconos.svg#wifi-off"/></svg> Cortes de internet</h2>
+            <p class="t-detalle" id="resumen-cortes"></p>
+            <table class="tabla">
+              <thead><tr><th>Inicio</th><th>Fin</th><th>Duración</th></tr></thead>
+              <tbody id="tabla-cortes"></tbody>
+            </table>
+          </div>
+          <div class="panel">
+            <h2><svg class="ic"><use href="img/iconos.svg#historial"/></svg> Últimas mediciones</h2>
+            <table class="tabla">
+              <thead><tr><th>Hora</th><th>Destino</th><th>Latencia</th><th>Pérdida</th><th>Estado</th></tr></thead>
+              <tbody id="tabla-mediciones"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== VISTA: ALERTAS ===================== -->
+      <section class="vista" id="vista-alertas" hidden>
+        <div class="panel">
+          <h2>Historial de alertas</h2>
+          <p class="t-detalle">Estas mismas alertas se envían por Telegram cuando el bot está configurado.</p>
+          <ul class="lista-alertas" id="lista-alertas"></ul>
+        </div>
+      </section>
+
+      <!-- ===================== VISTA: SOLICITUDES (solo admin) ===================== -->
+      <section class="vista" id="vista-solicitudes" hidden>
+        <div class="panel">
+          <h2>Solicitudes de registro pendientes</h2>
+          <p class="t-detalle">Las personas que se registran no pueden entrar hasta que las apruebes.</p>
           <table class="tabla">
-            <thead><tr><th>Inicio</th><th>Fin</th><th>Duración</th></tr></thead>
-            <tbody id="tabla-cortes"></tbody>
+            <thead><tr><th>Nombre</th><th>Correo</th><th>Fecha</th><th></th></tr></thead>
+            <tbody id="tabla-pendientes"></tbody>
           </table>
         </div>
         <div class="panel">
-          <h2>Últimas mediciones</h2>
+          <h2>Todos los usuarios</h2>
           <table class="tabla">
-            <thead><tr><th>Hora</th><th>Destino</th><th>Latencia</th><th>Pérdida</th><th>Estado</th></tr></thead>
-            <tbody id="tabla-mediciones"></tbody>
+            <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th></th></tr></thead>
+            <tbody id="tabla-usuarios"></tbody>
           </table>
         </div>
-      </div>
-    </section>
+      </section>
+    </main>
 
-    <!-- ===================== VISTA: ALERTAS ===================== -->
-    <section class="vista" id="vista-alertas" hidden>
-      <div class="panel">
-        <h2>Historial de alertas</h2>
-        <p class="t-detalle">Estas mismas alertas se envían por Telegram cuando el bot está configurado.</p>
-        <ul class="lista-alertas" id="lista-alertas"></ul>
-      </div>
-    </section>
-
-    <!-- ===================== VISTA: SOLICITUDES (solo admin) ===================== -->
-    <section class="vista" id="vista-solicitudes" hidden>
-      <div class="panel">
-        <h2>Solicitudes de registro pendientes</h2>
-        <p class="t-detalle">Las personas que se registran no pueden entrar hasta que las apruebes.</p>
-        <table class="tabla">
-          <thead><tr><th>Nombre</th><th>Correo</th><th>Fecha</th><th></th></tr></thead>
-          <tbody id="tabla-pendientes"></tbody>
-        </table>
-      </div>
-      <div class="panel">
-        <h2>Todos los usuarios</h2>
-        <table class="tabla">
-          <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th></th></tr></thead>
-          <tbody id="tabla-usuarios"></tbody>
-        </table>
-      </div>
-    </section>
-  </main>
-
-  <footer class="pie">NetWatch · Proyecto escolar · Solo escanear redes propias o con permiso</footer>
+    <footer class="pie">NetWatch · Proyecto escolar · Solo escanear redes propias o con permiso</footer>
+  </div>
 
   <!-- ===================== MODAL DETALLE ===================== -->
   <dialog id="modal">
-    <form method="dialog" class="modal-cerrar"><button aria-label="Cerrar">✕</button></form>
+    <form method="dialog" class="modal-cerrar">
+      <button aria-label="Cerrar"><svg class="ic"><use href="img/iconos.svg#x"/></svg></button>
+    </form>
     <div id="modal-contenido"></div>
   </dialog>
 

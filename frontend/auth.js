@@ -98,7 +98,7 @@ $("form-registro").onsubmit = (e) => {
     e.target.reset();
     mostrarFormulario("login");
     $("login-correo").value = correo;
-    mostrarMensaje("✅ Solicitud enviada. Podrás entrar cuando el administrador apruebe tu cuenta.", "exito");
+    mostrarMensaje("Solicitud enviada. Podrás entrar cuando el administrador apruebe tu cuenta.", "exito");
   });
 };
 
