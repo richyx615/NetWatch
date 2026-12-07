@@ -106,6 +106,7 @@ Todas las rutas (menos las de `/auth`) piden haber **iniciado sesión**. Si no, 
 | GET | `/admin/usuarios` | Todos los usuarios (`?estado=pendiente` para solo las solicitudes) |
 | PUT | `/admin/usuarios/{id}/aprobar` | Aceptar la solicitud (o devolver el acceso) |
 | PUT | `/admin/usuarios/{id}/rechazar` | Denegar la solicitud (o quitar el acceso) |
+| PUT | `/admin/usuarios/{id}/admin` | Darle admin (solo si ya está aprobado; la página pide confirmar) |
 | DELETE | `/admin/usuarios/{id}` | Borrar la cuenta |
 
 - Las contraseñas se guardan como **hash** (con `werkzeug.security`), nunca en texto plano.

@@ -198,8 +198,9 @@
         </div>
         <div class="panel">
           <h2>Todos los usuarios</h2>
+          <p class="t-detalle">Separados por jerarquía: el Nivel 1 (administrador) manda sobre el Nivel 2 (usuario).</p>
           <table class="tabla">
-            <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th></th></tr></thead>
+            <thead><tr><th>Nombre</th><th>Correo</th><th>Jerarquía</th><th>Estado</th><th></th></tr></thead>
             <tbody id="tabla-usuarios"></tbody>
           </table>
         </div>
@@ -215,6 +216,11 @@
       <button aria-label="Cerrar"><svg class="ic"><use href="img/iconos.svg#x"/></svg></button>
     </form>
     <div id="modal-contenido"></div>
+  </dialog>
+
+  <!-- ===================== CONFIRMAR (DAR ADMIN / BORRAR) ===================== -->
+  <dialog id="confirmar" class="confirmar">
+    <form method="dialog" id="confirmar-contenido"></form>
   </dialog>
 
   <!-- Notificación pequeña -->

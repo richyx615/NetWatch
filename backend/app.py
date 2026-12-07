@@ -242,6 +242,25 @@ def rechazarUsuario(id):
     return cambiar_estado(id, "rechazado")
 
 
+# PUT: volver administrador a un usuario (solo si ya está aprobado)
+@app.route("/admin/usuarios/<int:id>/admin", methods=["PUT"])
+def hacerAdmin(id):
+    usuario = database.consultar_uno("SELECT * FROM usuarios WHERE id = %s", (id,))
+    if not usuario:
+        return jsonify({"mensaje": "Usuario no encontrado"}), 404
+    if usuario["rol"] == "admin":
+        return jsonify({"mensaje": f"{usuario['nombre']} ya es administrador"}), 400
+    if usuario["estado"] != "aprobado":
+        return jsonify({"mensaje": "Primero aprueba la cuenta antes de darle admin"}), 400
+
+    database.ejecutar(
+        "UPDATE usuarios SET rol = 'admin', revisado = %s WHERE id = %s",
+        (database.ahora(), id),
+    )
+    usuario["rol"] = "admin"
+    return jsonify({"mensaje": f"{usuario['nombre']} ahora es administrador", "usuario": datos_usuario(usuario)}), 200
+
+
 @app.route("/admin/usuarios/<int:id>", methods=["DELETE"])
 def eliminarUsuario(id):
     usuario = database.consultar_uno("SELECT * FROM usuarios WHERE id = %s", (id,))

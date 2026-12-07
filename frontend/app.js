@@ -364,47 +364,121 @@ document.querySelectorAll(".tab").forEach((tab) => {
 
 // ------------------------------------------------ solicitudes (solo admin)
 let esAdmin = false;
+let miId = null;
+let listaUsuarios = [];
 
+const boton = (accion, id, clase, icono, texto) =>
+  `<button class="btn btn-chico ${clase}" data-accion="${accion}" data-id="${id}">${ic(icono)} ${texto}</button>`;
+
+// Botones de cada usuario según su estado
 function botonesUsuario(u) {
   if (u.rol === "admin") return "";
   const b = [];
-  if (u.estado !== "aprobado") b.push(`<button class="btn btn-chico btn-aprobar" data-accion="aprobar" data-id="${u.id}">${ic("check")} Aprobar</button>`);
-  if (u.estado !== "rechazado") b.push(`<button class="btn btn-chico btn-rechazar" data-accion="rechazar" data-id="${u.id}">${ic("x")} ${u.estado === "aprobado" ? "Quitar acceso" : "Rechazar"}</button>`);
+  if (u.estado === "aprobado") {
+    b.push(boton("admin", u.id, "btn-dar-admin", "alerta", "DAR ADMIN"));
+    b.push(boton("rechazar", u.id, "btn-rechazar", "x", "Quitar acceso"));
+  }
+  if (u.estado === "pendiente") {
+    b.push(boton("aprobar", u.id, "btn-aprobar", "check", "Aprobar"));
+    b.push(boton("rechazar", u.id, "btn-rechazar", "x", "Rechazar"));
+  }
+  if (u.estado === "rechazado") {
+    b.push(boton("aprobar", u.id, "btn-aprobar", "check", "Aprobar"));
+    b.push(boton("borrar", u.id, "btn-borrar", "basura", "Borrar"));
+  }
   return `<div class="acciones-fila">${b.join("")}</div>`;
 }
+
+// Nombre con su avatar (la inicial)
+const persona = (u) =>
+  `<span class="persona"><span class="avatar">${esc(u.nombre.trim().charAt(0).toUpperCase())}</span>${esc(u.nombre)}` +
+  `${u.id === miId ? ' <span class="chip">Tú</span>' : ""}</span>`;
+
+// Jerarquía: 1 = Administrador, 2 = Usuario
+const rango = (u) => u.rol === "admin"
+  ? `<span class="rango admin">${ic("corona")} Nivel 1 · Administrador</span>`
+  : `<span class="rango usuario">${ic("usuario")} Nivel 2 · Usuario</span>`;
+
+function filaUsuario(u) {
+  return `<tr><td>${persona(u)}</td><td>${esc(u.correo)}</td><td>${rango(u)}</td>
+    <td><span class="estado ${u.estado}">${u.estado}</span></td><td>${botonesUsuario(u)}</td></tr>`;
+}
+
+// Fila que separa los grupos de la tabla
+const separador = (icono, titulo, detalle, n) =>
+  `<tr class="fila-grupo"><td colspan="5">${ic(icono)} <b>${titulo}</b> <span class="t-detalle">· ${detalle} · ${n}</span></td></tr>`;
 
 async function cargarSolicitudes() {
   if (!esAdmin) return;
   const usuarios = await api("/admin/usuarios");
+  listaUsuarios = usuarios;
   const pendientes = usuarios.filter((u) => u.estado === "pendiente");
   $("n-solicitudes").textContent = pendientes.length || "";
-
-  // Nombre con su avatar (la inicial)
-  const persona = (u) =>
-    `<span class="persona"><span class="avatar">${esc(u.nombre.trim().charAt(0).toUpperCase())}</span>${esc(u.nombre)}</span>`;
 
   $("tabla-pendientes").innerHTML = pendientes.map((u) => `
     <tr><td>${persona(u)}</td><td>${esc(u.correo)}</td><td>${fechaBonita(u.creado)}</td><td>${botonesUsuario(u)}</td></tr>`).join("")
     || '<tr><td colspan="4" class="t-detalle">No hay solicitudes pendientes</td></tr>';
 
-  $("tabla-usuarios").innerHTML = usuarios.map((u) => `
-    <tr><td>${persona(u)}</td><td>${esc(u.correo)}</td>
-    <td>${u.rol === "admin" ? `<span class="estado admin">Admin</span>` : "Usuario"}</td>
-    <td><span class="estado ${u.estado}">${u.estado}</span></td><td>${botonesUsuario(u)}</td></tr>`).join("");
+  // Tabla separada por jerarquía: primero administradores, luego usuarios
+  const admins = usuarios.filter((u) => u.rol === "admin");
+  const normales = usuarios.filter((u) => u.rol !== "admin");
+  $("tabla-usuarios").innerHTML =
+    separador("corona", "Administradores", "control total", admins.length) + admins.map(filaUsuario).join("") +
+    separador("usuarios", "Usuarios", "solo pueden ver y usar el monitor", normales.length) +
+    (normales.map(filaUsuario).join("") || '<tr><td colspan="5" class="t-detalle">No hay usuarios</td></tr>');
 }
 
-// Clic en Aprobar / Rechazar (en cualquiera de las dos tablas)
+// Ventana para confirmar acciones importantes. Regresa true si le dan "Sí".
+function confirmar({ icono, titulo, texto, textoBoton, peligro }) {
+  const d = $("confirmar");
+  $("confirmar-contenido").innerHTML = `
+    <span class="confirmar-icono ${peligro ? "rojo" : ""}">${ic(icono)}</span>
+    <h2>${titulo}</h2>
+    <p>${texto}</p>
+    <div class="modal-botones">
+      <button class="btn" value="no">Cancelar</button>
+      <button class="btn ${peligro ? "btn-peligro-lleno" : "btn-primario"}" value="si">${ic(icono)} ${textoBoton}</button>
+    </div>`;
+  d.showModal();
+  return new Promise((ok) => d.addEventListener("close", () => ok(d.returnValue === "si"), { once: true }));
+}
+
+// Clic en Aprobar / Rechazar / Borrar / DAR ADMIN (en cualquiera de las dos tablas)
 $("vista-solicitudes").onclick = async (e) => {
-  const boton = e.target.closest("[data-accion]");
-  if (!boton) return;
-  boton.disabled = true;
+  const b = e.target.closest("[data-accion]");
+  if (!b) return;
+  const accion = b.dataset.accion;
+  const u = listaUsuarios.find((x) => x.id === Number(b.dataset.id));
+  const nombre = esc(u ? u.nombre : "este usuario");
+
+  if (accion === "admin") {
+    const si = await confirmar({
+      icono: "alerta", peligro: true, textoBoton: "Sí, DAR ADMIN",
+      titulo: `¿Darle admin a ${nombre}?`,
+      texto: `${nombre} va a tener <b>control total</b>: podrá aprobar, rechazar y borrar cuentas, y darle admin a otros. ` +
+             "Esto no se puede quitar desde la página.",
+    });
+    if (!si) return;
+  }
+  if (accion === "borrar") {
+    const si = await confirmar({
+      icono: "basura", peligro: true, textoBoton: "Sí, borrar",
+      titulo: `¿Borrar la cuenta de ${nombre}?`,
+      texto: "Se elimina para siempre. Si quiere volver a entrar, tendrá que registrarse otra vez.",
+    });
+    if (!si) return;
+  }
+
+  b.disabled = true;
   try {
-    const r = await api(`/admin/usuarios/${boton.dataset.id}/${boton.dataset.accion}`, { method: "PUT" });
+    const r = accion === "borrar"
+      ? await api(`/admin/usuarios/${b.dataset.id}`, { method: "DELETE" })
+      : await api(`/admin/usuarios/${b.dataset.id}/${accion}`, { method: "PUT" });
     toast(r.mensaje);
     await cargarSolicitudes();
   } catch (err) {
     toast(err.message, "error");
-    boton.disabled = false;
+    b.disabled = false;
   }
 };
 
@@ -427,6 +501,7 @@ api("/auth/me").then((u) => {
   $("rol-usuario").textContent = u.rol === "admin" ? "Administrador" : "Usuario";
   // Solo el admin ve la pestaña de solicitudes (y la API también lo revisa)
   esAdmin = u.rol === "admin";
+  miId = u.id;
   $("tab-solicitudes").hidden = !esAdmin;
   cargarSolicitudes().catch(() => {});
 }).catch(() => {});
