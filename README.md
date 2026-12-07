@@ -92,6 +92,17 @@ Todas las rutas (menos las de `/auth`) piden haber **iniciado sesión**. Si no, 
 | GET | `/auth/me` | – | Dice quién tiene la sesión |
 | POST | `/auth/logout` | – | Cierra la sesión |
 
+### Rangos (jerarquía)
+
+| Nivel | Rango | Qué puede hacer |
+|---|---|---|
+| 1 | **Administrador** | Todo: aprobar, rechazar y borrar cuentas, cambiar rangos y dar admin, además de lo del Técnico |
+| 2 | **Técnico** | Escanear la red, medir el internet, renombrar, marcar y borrar dispositivos |
+| 3 | **Usuario** | Solo ver (dispositivos, calidad y alertas). En la página no le salen los botones de escanear, medir ni editar |
+
+Al aprobar una cuenta entra como **Usuario**; el admin le cambia el rango con el selector de la tabla.
+La API revisa el rango en cada petición: si un Usuario intenta escanear (aunque sea desde Insomnia) responde `403`.
+
 ### Administrador y solicitudes de registro
 
 - El **primer usuario** que se registra se vuelve **administrador** y entra directo.
@@ -106,6 +117,7 @@ Todas las rutas (menos las de `/auth`) piden haber **iniciado sesión**. Si no, 
 | GET | `/admin/usuarios` | Todos los usuarios (`?estado=pendiente` para solo las solicitudes) |
 | PUT | `/admin/usuarios/{id}/aprobar` | Aceptar la solicitud (o devolver el acceso) |
 | PUT | `/admin/usuarios/{id}/rechazar` | Denegar la solicitud (o quitar el acceso) |
+| PUT | `/admin/usuarios/{id}/rol` | Cambiar rango: body `{"rol": "tecnico"}` o `{"rol": "usuario"}` |
 | PUT | `/admin/usuarios/{id}/admin` | Darle admin (solo si ya está aprobado; la página pide confirmar) |
 | DELETE | `/admin/usuarios/{id}` | Borrar la cuenta |
 

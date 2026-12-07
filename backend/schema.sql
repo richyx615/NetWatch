@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
     nombre        VARCHAR(100) NOT NULL,
     correo        VARCHAR(150) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
-    rol           VARCHAR(10)  NOT NULL DEFAULT 'usuario',    -- admin o usuario
+    rol           VARCHAR(10)  NOT NULL DEFAULT 'usuario',    -- admin, tecnico o usuario
     estado        VARCHAR(10)  NOT NULL DEFAULT 'pendiente',  -- pendiente, aprobado o rechazado
     creado        DATETIME     NOT NULL,
     revisado      DATETIME,                                   -- cuándo lo aprobó o rechazó el admin

@@ -361,6 +361,16 @@ dialog::backdrop { background: rgba(10, 15, 30, .5); backdrop-filter: blur(2px);
 }
 .rango.admin { background: var(--primario); color: #fff; }
 .rango.usuario { background: var(--fondo); color: var(--texto-suave); border: 1px solid var(--borde); }
+.rango.tecnico { background: rgba(20, 184, 166, .15); color: var(--acento); }
+
+/* Selector de rango (Técnico / Usuario) */
+.selector-rango {
+  padding: .36rem .6rem; border-radius: 10px; border: 1px solid var(--borde);
+  background: var(--panel); color: var(--texto); font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer;
+}
+
+/* El rango Usuario solo puede ver: se esconden escanear, medir y editar */
+.solo-ver .solo-tecnico { display: none !important; }
 
 /* Filas que separan Administradores / Usuarios */
 .tabla .fila-grupo td {

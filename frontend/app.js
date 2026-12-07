@@ -196,11 +196,11 @@ async function abrirDetalle(ip) {
     <div class="linea-tiempo">
       ${hist.slice().reverse().map((h) => `<span class="${h.estado}" title="${fechaBonita(h.fecha)} · ${h.estado}"></span>`).join("")}
     </div>
-    <label class="campo">Nombre (alias)
+    <label class="campo solo-tecnico">Nombre (alias)
       <input id="m-nombre" value="${esc(d.nombre || "")}" placeholder="Ej. Laptop de Juan">
     </label>
-    <label class="check"><input type="checkbox" id="m-conocido" ${d.conocido ? "checked" : ""}> Es un dispositivo conocido</label>
-    <div class="modal-botones">
+    <label class="check solo-tecnico"><input type="checkbox" id="m-conocido" ${d.conocido ? "checked" : ""}> Es un dispositivo conocido</label>
+    <div class="modal-botones solo-tecnico">
       <button class="btn btn-peligro" id="m-borrar">${ic("basura")} Eliminar</button>
       <button class="btn btn-primario" id="m-guardar">${ic("guardar")} Guardar</button>
     </div>
@@ -375,6 +375,11 @@ function botonesUsuario(u) {
   if (u.rol === "admin") return "";
   const b = [];
   if (u.estado === "aprobado") {
+    // Selector para cambiar entre Técnico y Usuario
+    b.push(`<select class="selector-rango" data-id="${u.id}" aria-label="Rango de ${esc(u.nombre)}">
+      <option value="tecnico" ${u.rol === "tecnico" ? "selected" : ""}>Técnico</option>
+      <option value="usuario" ${u.rol === "usuario" ? "selected" : ""}>Usuario</option>
+    </select>`);
     b.push(boton("admin", u.id, "btn-dar-admin", "alerta", "DAR ADMIN"));
     b.push(boton("rechazar", u.id, "btn-rechazar", "x", "Quitar acceso"));
   }
@@ -394,10 +399,16 @@ const persona = (u) =>
   `<span class="persona"><span class="avatar">${esc(u.nombre.trim().charAt(0).toUpperCase())}</span>${esc(u.nombre)}` +
   `${u.id === miId ? ' <span class="chip">Tú</span>' : ""}</span>`;
 
-// Jerarquía: 1 = Administrador, 2 = Usuario
-const rango = (u) => u.rol === "admin"
-  ? `<span class="rango admin">${ic("corona")} Nivel 1 · Administrador</span>`
-  : `<span class="rango usuario">${ic("usuario")} Nivel 2 · Usuario</span>`;
+// Jerarquía: 1 = Administrador, 2 = Técnico, 3 = Usuario
+const RANGOS = {
+  admin: { nivel: 1, nombre: "Administrador", icono: "corona" },
+  tecnico: { nivel: 2, nombre: "Técnico", icono: "llave" },
+  usuario: { nivel: 3, nombre: "Usuario", icono: "ojo" },
+};
+const rango = (u) => {
+  const r = RANGOS[u.rol] || RANGOS.usuario;
+  return `<span class="rango ${u.rol}">${ic(r.icono)} Nivel ${r.nivel} · ${r.nombre}</span>`;
+};
 
 function filaUsuario(u) {
   return `<tr><td>${persona(u)}</td><td>${esc(u.correo)}</td><td>${rango(u)}</td>
@@ -419,14 +430,32 @@ async function cargarSolicitudes() {
     <tr><td>${persona(u)}</td><td>${esc(u.correo)}</td><td>${fechaBonita(u.creado)}</td><td>${botonesUsuario(u)}</td></tr>`).join("")
     || '<tr><td colspan="4" class="t-detalle">No hay solicitudes pendientes</td></tr>';
 
-  // Tabla separada por jerarquía: primero administradores, luego usuarios
-  const admins = usuarios.filter((u) => u.rol === "admin");
-  const normales = usuarios.filter((u) => u.rol !== "admin");
+  // Tabla separada por jerarquía: Administradores, Técnicos y Usuarios
+  const grupo = (rol, detalle) => {
+    const lista = usuarios.filter((u) => (RANGOS[u.rol] ? u.rol : "usuario") === rol);
+    const r = RANGOS[rol];
+    return separador(r.icono, `Nivel ${r.nivel} · ${r.nombre}${rol === "admin" ? "es" : "s"}`, detalle, lista.length) +
+      (lista.map(filaUsuario).join("") || '<tr><td colspan="5" class="t-detalle">Nadie con este rango</td></tr>');
+  };
   $("tabla-usuarios").innerHTML =
-    separador("corona", "Administradores", "control total", admins.length) + admins.map(filaUsuario).join("") +
-    separador("usuarios", "Usuarios", "solo pueden ver y usar el monitor", normales.length) +
-    (normales.map(filaUsuario).join("") || '<tr><td colspan="5" class="t-detalle">No hay usuarios</td></tr>');
+    grupo("admin", "control total: usuarios, red y dispositivos") +
+    grupo("tecnico", "pueden escanear, medir y editar dispositivos") +
+    grupo("usuario", "solo pueden ver");
 }
+
+// Cambiar el rango con el selector (Técnico / Usuario)
+$("vista-solicitudes").onchange = async (e) => {
+  const sel = e.target.closest(".selector-rango");
+  if (!sel) return;
+  sel.disabled = true;
+  try {
+    const r = await api(`/admin/usuarios/${sel.dataset.id}/rol`, { method: "PUT", body: JSON.stringify({ rol: sel.value }) });
+    toast(r.mensaje);
+  } catch (err) {
+    toast(err.message, "error");
+  }
+  await cargarSolicitudes();
+};
 
 // Ventana para confirmar acciones importantes. Regresa true si le dan "Sí".
 function confirmar({ icono, titulo, texto, textoBoton, peligro }) {
@@ -498,7 +527,10 @@ api("/auth/me").then((u) => {
   $("nombre-usuario").textContent = u.nombre;
   $("avatar").textContent = u.nombre.trim().charAt(0).toUpperCase();
   $("saludo").textContent = `Hola, ${u.nombre.split(" ")[0]}`;
-  $("rol-usuario").textContent = u.rol === "admin" ? "Administrador" : "Usuario";
+  const r = RANGOS[u.rol] || RANGOS.usuario;
+  $("rol-usuario").textContent = `${r.nombre} · Nivel ${r.nivel}`;
+  // El rango Usuario solo puede ver: escondemos escanear, medir y editar
+  document.body.classList.toggle("solo-ver", u.rol === "usuario");
   // Solo el admin ve la pestaña de solicitudes (y la API también lo revisa)
   esAdmin = u.rol === "admin";
   miId = u.id;

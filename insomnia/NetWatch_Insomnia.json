@@ -18,6 +18,7 @@
     { "_id": "req_adm_todos", "_type": "request", "parentId": "fld_admin", "name": "Todos los usuarios", "method": "GET", "url": "{{ _.base_url }}/admin/usuarios", "body": {}, "headers": [], "metaSortKey": 2 },
     { "_id": "req_adm_ok", "_type": "request", "parentId": "fld_admin", "name": "Aprobar usuario", "method": "PUT", "url": "{{ _.base_url }}/admin/usuarios/{{ _.usuario_id }}/aprobar", "body": {}, "headers": [], "metaSortKey": 3 },
     { "_id": "req_adm_no", "_type": "request", "parentId": "fld_admin", "name": "Rechazar usuario", "method": "PUT", "url": "{{ _.base_url }}/admin/usuarios/{{ _.usuario_id }}/rechazar", "body": {}, "headers": [], "metaSortKey": 4 },
+    {"_id": "req_adm_rol", "_type": "request", "parentId": "fld_admin", "name": "Cambiar rango (tecnico / usuario)", "method": "PUT", "url": "{{ _.base_url }}/admin/usuarios/{{ _.usuario_id }}/rol", "body": {"mimeType": "application/json", "text": "{\n  \"rol\": \"tecnico\"\n}"}, "headers": [{"name": "Content-Type", "value": "application/json"}], "metaSortKey": 4.2},
     { "_id": "req_adm_admin", "_type": "request", "parentId": "fld_admin", "name": "Dar admin", "method": "PUT", "url": "{{ _.base_url }}/admin/usuarios/{{ _.usuario_id }}/admin", "body": {}, "headers": [], "metaSortKey": 4.5 },
     { "_id": "req_adm_del", "_type": "request", "parentId": "fld_admin", "name": "Eliminar usuario", "method": "DELETE", "url": "{{ _.base_url }}/admin/usuarios/{{ _.usuario_id }}", "body": {}, "headers": [], "metaSortKey": 5 },
 

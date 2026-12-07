@@ -52,7 +52,20 @@ def verificar_sesion():
     #Las rutas /admin/... son solo para el administrador
     if request.path.startswith("/admin/") and usuario["rol"] != "admin":
         return jsonify({"mensaje": "Solo el administrador puede hacer esto"}), 403
+
+    #Escanear, medir y editar dispositivos: solo Técnico o Administrador.
+    #El rango Usuario solo puede ver (peticiones GET).
+    if necesita_tecnico() and usuario["rol"] not in ("admin", "tecnico"):
+        return jsonify({"mensaje": "Tu rango (Usuario) solo permite ver. Pídele a un administrador el rango Técnico."}), 403
     return None
+
+
+#Jerarquía de rangos: admin (Nivel 1) > tecnico (Nivel 2) > usuario (Nivel 3)
+def necesita_tecnico():
+    """True si la petición cambia algo de la red: escanear, medir o editar/borrar dispositivos."""
+    if request.method == "POST" and request.path in ("/scan", "/quality/run"):
+        return True
+    return request.method in ("PUT", "DELETE") and request.path.startswith("/devices/")
 
 
 #Permitir que la página o Insomnia consulten la API desde otro lado (CORS)
@@ -240,6 +253,27 @@ def aprobarUsuario(id):
 @app.route("/admin/usuarios/<int:id>/rechazar", methods=["PUT"])
 def rechazarUsuario(id):
     return cambiar_estado(id, "rechazado")
+
+
+# PUT: cambiar el rango entre Técnico y Usuario. Body: {"rol": "tecnico"} o {"rol": "usuario"}
+# (Para volverlo administrador se usa /admin, que pide confirmación en la página)
+@app.route("/admin/usuarios/<int:id>/rol", methods=["PUT"])
+def cambiarRango(id):
+    datos = request.get_json(silent=True) or {}
+    rol = datos.get("rol")
+    if rol not in ("tecnico", "usuario"):
+        return jsonify({"mensaje": "El rango debe ser 'tecnico' o 'usuario'"}), 400
+
+    usuario = database.consultar_uno("SELECT * FROM usuarios WHERE id = %s", (id,))
+    if not usuario:
+        return jsonify({"mensaje": "Usuario no encontrado"}), 404
+    if usuario["rol"] == "admin":
+        return jsonify({"mensaje": "No se puede cambiar el rango de un administrador"}), 400
+
+    database.ejecutar("UPDATE usuarios SET rol = %s, revisado = %s WHERE id = %s", (rol, database.ahora(), id))
+    usuario["rol"] = rol
+    nombre_rango = "Técnico" if rol == "tecnico" else "Usuario"
+    return jsonify({"mensaje": f"{usuario['nombre']} ahora es {nombre_rango}", "usuario": datos_usuario(usuario)}), 200
 
 
 # PUT: volver administrador a un usuario (solo si ya está aprobado)
